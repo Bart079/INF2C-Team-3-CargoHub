@@ -13,7 +13,8 @@ public static class UserAcces
             CREATE TABLE IF NOT EXISTS {_Table} (
                 user_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 api_key_hash TEXT NOT NULL UNIQUE,
-                app_name TEXT NOT NULL
+                app_name TEXT NOT NULL,
+                account_id INTEGER NOT NULL REFERENCES Account(account_id)
             );";
 
         using var connection = DatabaseConnection.CreateConnection(path);
@@ -44,7 +45,8 @@ public static class UserAcces
             SELECT
                 user_id AS ID,
                 api_key_hash AS Api_Key_Hash,
-                app_name AS App_Name
+                app_name AS App_Name,
+                account_id AS AccountId
             FROM User;";
 
         using var connection = DatabaseConnection.CreateConnection(path);
@@ -58,7 +60,8 @@ public static class UserAcces
             SELECT
                 user_id AS ID,
                 api_key_hash AS Api_Key_Hash,
-                app_name AS App_Name
+                app_name AS App_Name,
+                account_id AS AccountId
             FROM User
             WHERE user_id = @id;";
 
@@ -67,39 +70,52 @@ public static class UserAcces
         return await connection.QueryFirstOrDefaultAsync<UserModel>(sql, new { id });
     }
 
-    public static async Task<string> Create(string appName, string? path = null)
+    public static async Task<string> Create(
+        string appName,
+        int accountId,
+        string? path = null)
     {
         if (string.IsNullOrWhiteSpace(appName))
             throw new ArgumentException("An app name is required.", nameof(appName));
 
         var apiKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        await StoreApiKey(apiKey, appName, path);
+        await StoreApiKey(apiKey, appName, accountId, path);
 
         return apiKey;
     }
 
-    public static async Task Register(string apiKey, string appName, string? path = null)
+    public static async Task Register(
+        string apiKey,
+        string appName,
+        int accountId,
+        string? path = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new ArgumentException("An API key is required.", nameof(apiKey));
         if (string.IsNullOrWhiteSpace(appName))
             throw new ArgumentException("An app name is required.", nameof(appName));
 
-        await StoreApiKey(apiKey, appName, path);
+        await StoreApiKey(apiKey, appName, accountId, path);
     }
 
-    private static async Task StoreApiKey(string apiKey, string appName, string? path)
+    private static async Task StoreApiKey(
+        string apiKey,
+        string appName,
+        int accountId,
+        string? path)
     {
         var apiKeyHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
 
         const string sql = @"
-            INSERT INTO User (api_key_hash, app_name)
-            VALUES (@ApiKeyHash, @AppName);";
+            INSERT INTO User (api_key_hash, app_name, account_id)
+            VALUES (@ApiKeyHash, @AppName, @AccountId);";
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        await connection.ExecuteAsync(sql, new { ApiKeyHash = apiKeyHash, AppName = appName });
+        await connection.ExecuteAsync(
+            sql,
+            new { ApiKeyHash = apiKeyHash, AppName = appName, AccountId = accountId });
     }
 
     public static async Task<bool> IsValid(string apiKey, string? path = null)

@@ -32,7 +32,9 @@ public class APIKeyMiddlewareTests : IDisposable
     {
         UserAcces.CreateTable(_database.Path);
         UserEndpointPermissionAcces.CreateTable(_database.Path);
-        var apiKey = await UserAcces.Create("Allowed app", _database.Path);
+        var account = await _database.CreateAccount();
+        var apiKey = await UserAcces.Create(
+            "Allowed app", account.AccountId, _database.Path);
         var userId = await UserAcces.GetUserId(apiKey, _database.Path);
         await UserEndpointPermissionAcces.Grant(
             userId!.Value, "items", "get", _database.Path);
@@ -56,7 +58,9 @@ public class APIKeyMiddlewareTests : IDisposable
     {
         UserAcces.CreateTable(_database.Path);
         UserEndpointPermissionAcces.CreateTable(_database.Path);
-        var apiKey = await UserAcces.Create("Restricted app", _database.Path);
+        var account = await _database.CreateAccount();
+        var apiKey = await UserAcces.Create(
+            "Restricted app", account.AccountId, _database.Path);
         var userId = await UserAcces.GetUserId(apiKey, _database.Path);
         await UserEndpointPermissionAcces.Grant(
             userId!.Value, "items", "get", _database.Path);
