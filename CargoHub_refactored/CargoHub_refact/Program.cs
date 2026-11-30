@@ -9,11 +9,12 @@ builder.Services.AddControllers();
 // Centrale exception handling
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddHealthChecks();
 
 builder.Services.Configure<ExceptionHandlerOptions>(options =>
     options.AllowStatusCode404Response = true);
 
-// Swagger
+// Swagger  
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
@@ -71,6 +72,9 @@ app.UseSwaggerUI();
 
 app.UseMiddleware<APIKeyMiddleware>(); // moet voor mapcontrollers eerst checken dan api endpoints beschikbaarmaken
 app.MapControllers();
+
+// Health endpoint
+app.MapHealthChecks("/api/v2/health");
 
 app.Run();
 
