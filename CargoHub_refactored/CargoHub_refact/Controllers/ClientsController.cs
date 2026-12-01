@@ -25,9 +25,9 @@ public class ClientsController : ControllerBase
     // GET: api/v2/clients
     // Alle clients ophalen
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll( [FromQuery] PaginationQuery pagination)
     {
-        var clients = await _clientService.GetAllAsync();
+        var clients = await _clientService.GetAllAsync(pagination);
         return Ok(clients);
     }
 

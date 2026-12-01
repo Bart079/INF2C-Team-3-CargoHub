@@ -47,29 +47,34 @@ public static class ClientAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ClientModel>> GetAll()
-{
-    const string sql = @"
-        SELECT
-            client_id AS ID,
-            name AS Name,
-            address AS Address,
-            city AS City,
-            zip_code AS Zip_Code,
-            province AS Province,
-            country AS Country,
-            contact_name AS Contact_Name,
-            contact_phone AS Contact_Phone,
-            contact_email AS Contact_Email,
-            created_at AS Created_At,
-            updated_at AS Updated_At
-        FROM Client;";
+    public static async Task<IEnumerable<ClientModel>> GetAll(PaginationQuery pagination)
+    {
+        const string sql = @"
+            SELECT
+                client_id AS ID,
+                name AS Name,
+                address AS Address,
+                city AS City,
+                zip_code AS Zip_Code,
+                province AS Province,
+                country AS Country,
+                contact_name AS Contact_Name,
+                contact_phone AS Contact_Phone,
+                contact_email AS Contact_Email,
+                created_at AS Created_At,
+                updated_at AS Updated_At
+            FROM Client
+            ORDER BY client_id";
 
-    using var connection = DatabaseConnection.CreateConnection();
-    await connection.OpenAsync();
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
 
-    return await connection.QueryAsync<ClientModel>(sql);
-}
+        return await PaginationHelper.GetPagedAsync<ClientModel>(
+            connection,
+            sql,
+            pagination
+        );
+    }
     public static async Task<ClientModel?> GetById(int id)
     {
         const string sql = @"

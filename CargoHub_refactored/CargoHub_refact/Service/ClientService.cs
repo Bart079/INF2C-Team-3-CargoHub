@@ -29,9 +29,9 @@ private void ValidateClient(ClientModel model)
             throw new ArgumentException("Phone number is too short.");
 }
 
-    public async Task<IEnumerable<ClientModel>> GetAllAsync()
+    public async Task<IEnumerable<ClientModel>> GetAllAsync(PaginationQuery pagination)
     {
-        return await ClientAcces.GetAll();
+        return await ClientAcces.GetAll(pagination);
     }
 
     public async Task<ClientModel?> GetByIdAsync(int id)
