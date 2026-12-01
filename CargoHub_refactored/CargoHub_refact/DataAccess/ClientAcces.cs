@@ -47,7 +47,7 @@ public static class ClientAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ClientModel>> GetAll(PaginationQuery pagination)
+    public static async Task<IEnumerable<ClientModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
