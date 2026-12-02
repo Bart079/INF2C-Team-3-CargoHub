@@ -196,11 +196,8 @@ public static class InventoryAcces
             sql, new { itemId, locationId, quantity }, transaction);
     }
 
-    public static async Task<IEnumerable<InventoryModel>> GetAll()
+    public static async Task<IEnumerable<InventoryModel>> GetAll(PaginationQuery? pagination = null)
     {
-        using var connection = DatabaseConnection.CreateConnection();
-        await connection.OpenAsync();
-
         const string sql = @"
             SELECT
                 inventory_id AS ID,
@@ -212,8 +209,17 @@ public static class InventoryAcces
                 quantity_allocated AS Quantity_Allocated,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Inventory;";
-        return await connection.QueryAsync<InventoryModel>(sql);
+            FROM Inventory
+            ORDER BY inventory_id";
+        
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await PaginationHelper.GetPagedAsync<InventoryModel>(
+            connection,
+            sql,
+            pagination
+        );
     }
     public static async Task<InventoryModel?> GetById(int id)
     {

@@ -14,9 +14,9 @@ public class InventoriesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll( [FromQuery] PaginationQuery pagination)
     {
-        var result = await _inventoryService.GetAllAsync();
+        var result = await _inventoryService.GetAllAsync(pagination);
         return Ok(result);
     }
 
