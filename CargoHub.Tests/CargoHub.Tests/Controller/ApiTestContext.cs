@@ -23,7 +23,7 @@ public sealed class ApiTestContext : IDisposable
         {
             var resources = new[]
             {
-                "clients", "inventories", "item_groups", "item_lines",
+                "accounts", "clients", "inventories", "item_groups", "item_lines",
                 "items", "item_types", "locations", "orders", "shipments",
                 "suppliers", "transfers", "warehouses"
             };

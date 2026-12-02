@@ -42,6 +42,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();
