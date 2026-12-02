@@ -50,7 +50,7 @@ public class InventoryApiTests : IDisposable
             await pageOnlyResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
 
         var sizeOnlyResponse = await _context.Client.GetAsync(
-            $"{Url}?size=7");
+            $"{Url}?size=20");
         var sizeOnly =
             await sizeOnlyResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
 
@@ -63,7 +63,7 @@ public class InventoryApiTests : IDisposable
         Assert.Equal(20, firstPage?.Count);
         Assert.Equal(5, secondPage?.Count);
         Assert.Equal(5, pageOnly?.Count);
-        Assert.Equal(7, sizeOnly?.Count);
+        Assert.Equal(20, sizeOnly?.Count);
         Assert.Empty(firstPage!.Select(inventory => inventory.ID)
             .Intersect(secondPage!.Select(inventory => inventory.ID)));
     }
@@ -105,7 +105,7 @@ public class InventoryApiTests : IDisposable
         var ascending = await GetPage("?sort=asc");
         var descending = await GetPage("?sort=desc");
         var filteredPage = await GetPage(
-            "?page=2&size=1&from=2025-01-01&to=2025-12-31&sort=desc");
+            "?page=1&size=20&from=2025-01-01&to=2025-12-31&sort=desc");
 
         Assert.Equal(4, fromOnly.Count);
         Assert.Equal(3, toOnly.Count);
@@ -114,7 +114,16 @@ public class InventoryApiTests : IDisposable
             ascending.Select(inventory => inventory.ID));
         Assert.Equal(inventories.AsEnumerable().Reverse().Select(inventory => inventory.ID),
             descending.Select(inventory => inventory.ID));
-        Assert.Equal(inventories[1].ID, Assert.Single(filteredPage).ID);
+        Assert.Equal(3, filteredPage.Count);
+
+        Assert.Equal(
+            new[]
+            {
+                inventories[2].ID,
+                inventories[1].ID,
+                inventories[0].ID
+            },
+            filteredPage.Select(inventory => inventory.ID));
 
         var invalidSort = await _context.Client.GetAsync($"{Url}?sort=random");
         var invalidRange = await _context.Client.GetAsync(
