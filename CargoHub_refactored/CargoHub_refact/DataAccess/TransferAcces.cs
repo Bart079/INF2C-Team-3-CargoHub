@@ -45,7 +45,7 @@ public static class TransferAcces
     }
 
 
-    public static async Task<IEnumerable<TransferModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<TransferModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -61,7 +61,7 @@ public static class TransferAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<TransferModel>(
+        return await PaginationHelper.GetPageAsync<TransferModel>(
             connection,
             sql,
             pagination,
@@ -148,7 +148,7 @@ public static class TransferAcces
         return rowsAffected > 0;
     }
 
-    public static async Task<IEnumerable<TransferItemModel>> GetItems(
+    public static async Task<PaginationResponse<TransferItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -163,7 +163,7 @@ public static class TransferAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<TransferItemModel>(
+        return await PaginationHelper.GetPageAsync<TransferItemModel>(
             connection,
             sql,
             pagination,

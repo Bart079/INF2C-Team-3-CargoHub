@@ -218,7 +218,7 @@ public static class ItemAcces
     }
 
     // supplier
-    public static async Task<IEnumerable<ItemModel>> GetSupplierItemsById(
+    public static async Task<PaginationResponse<ItemModel>> GetSupplierItemsById(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -247,7 +247,7 @@ public static class ItemAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<ItemModel>(
+        return await PaginationHelper.GetPageAsync<ItemModel>(
             connection,
             sql,
             pagination,

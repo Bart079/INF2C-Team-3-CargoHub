@@ -102,8 +102,8 @@ public class OrderAccesTests : IDisposable
 
         var orders = await OrderAcces.GetByClientId(order.Client_ID);
 
-        Assert.Single(orders);
-        Assert.Equal(order.ID, orders.Single().ID);
+        Assert.Single(orders.Items);
+        Assert.Equal(order.ID, orders.Items.Single().ID);
     }
 
     [Fact]

@@ -4,7 +4,7 @@ public static class OrderAcces
 {
     private static string _Table = "\"Order\"";
 
-    public static async Task<IEnumerable<OrderModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<OrderModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -26,7 +26,7 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<OrderModel>(
+        return await PaginationHelper.GetPageAsync<OrderModel>(
             connection,
             sql,
             pagination,

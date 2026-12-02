@@ -71,7 +71,7 @@ public class ClientAccesTests : IDisposable
 
         var clients = await ClientAcces.GetAll();
 
-        Assert.Single(clients);
+        Assert.Single(clients.Items);
     }
 
     [Fact]

@@ -45,7 +45,7 @@ public static class ShipmentAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ShipmentModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ShipmentModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -65,7 +65,7 @@ public static class ShipmentAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<ShipmentModel>(
+        return await PaginationHelper.GetPageAsync<ShipmentModel>(
             connection,
             sql,
             pagination,
@@ -162,7 +162,7 @@ public static class ShipmentAcces
         return rowsAffected > 0;
     }
 
-    public static async Task<IEnumerable<int>> GetOrders(
+    public static async Task<PaginationResponse<int>> GetOrders(
         int shipmentId, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -175,7 +175,7 @@ public static class ShipmentAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<int>(
+        return await PaginationHelper.GetPageAsync<int>(
             connection,
             sql,
             pagination,

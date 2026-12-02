@@ -47,7 +47,7 @@ public static class WarehouseAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -69,7 +69,7 @@ public static class WarehouseAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<WarehouseModel>(
+        return await PaginationHelper.GetPageAsync<WarehouseModel>(
             connection,
             sql,
             pagination,

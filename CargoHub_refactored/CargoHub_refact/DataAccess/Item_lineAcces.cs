@@ -4,7 +4,7 @@ public static class Item_lineAcces
 {
     private static string _Table = "Item_line";
 
-    public static async Task<IEnumerable<ItemLineModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ItemLineModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -18,7 +18,7 @@ public static class Item_lineAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<ItemLineModel>(
+        return await PaginationHelper.GetPageAsync<ItemLineModel>(
             connection,
             sql,
             pagination,
@@ -89,7 +89,7 @@ public static class Item_lineAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<ItemModel>> GetItems(
+    public static async Task<PaginationResponse<ItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -118,7 +118,7 @@ public static class Item_lineAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<ItemModel>(
+        return await PaginationHelper.GetPageAsync<ItemModel>(
             connection,
             sql,
             pagination,
