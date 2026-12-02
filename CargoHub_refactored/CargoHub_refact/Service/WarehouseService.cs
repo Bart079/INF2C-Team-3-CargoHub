@@ -31,9 +31,9 @@ public class WarehouseService : IWarehouseService
             if (digits.Length < 8)
                 throw new ArgumentException("Phone number is too short.");
         }
-    public async Task<IEnumerable<WarehouseModel>> GetAllAsync()
+    public async Task<IEnumerable<WarehouseModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await WarehouseAcces.GetAll();
+        return await WarehouseAcces.GetAll(pagination);
     }
 
     public async Task<WarehouseModel?> GetByIdAsync(int id)
@@ -73,11 +73,12 @@ public class WarehouseService : IWarehouseService
     }
 
 //checkt niet of ID ongeldig is of dat er geen orders zijn
-    public async Task<IEnumerable<LocationModel>> GetLocationsAsync(int id)
+    public async Task<IEnumerable<LocationModel>> GetLocationsAsync(
+        int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
         return Enumerable.Empty<LocationModel>(); //geeft een lege lijst
 
-        return await LocationAcces.GetWarehousesLocations(id);
+        return await LocationAcces.GetWarehousesLocations(id, pagination);
     }
 }

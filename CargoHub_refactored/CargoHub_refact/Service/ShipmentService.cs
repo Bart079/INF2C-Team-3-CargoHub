@@ -30,9 +30,9 @@ public class ShipmentService : IShipmentService
         }
     }
 
-    public async Task<IEnumerable<ShipmentModel>> GetAllAsync()
+    public async Task<IEnumerable<ShipmentModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await ShipmentAcces.GetAll();
+        return await ShipmentAcces.GetAll(pagination);
     }
 
     public async Task<ShipmentModel?> GetByIdAsync(int id)
@@ -74,21 +74,21 @@ public class ShipmentService : IShipmentService
     }
 
     // Haalt de order-ID's van een shipment op
-    public async Task<IEnumerable<int>> GetOrdersAsync(int id)
+    public async Task<IEnumerable<int>> GetOrdersAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             return Enumerable.Empty<int>();
 
-        return await ShipmentAcces.GetOrders(id);
+        return await ShipmentAcces.GetOrders(id, pagination);
     }
 
     // Haalt de items van een shipment op
-    public async Task<IEnumerable<ShipmentItemModel>> GetItemsAsync(int id)
+    public async Task<IEnumerable<ShipmentItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             return Enumerable.Empty<ShipmentItemModel>();
 
-        return await Shipment_itemAcces.GetItemsByShipmentId(id);
+        return await Shipment_itemAcces.GetItemsByShipmentId(id, pagination);
     }
 
     public async Task<bool> UpdateOrdersAsync(int id, IEnumerable<int> orderIds)

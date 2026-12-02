@@ -14,6 +14,16 @@ public class APIKeyMiddleware
     }
     public async Task InvokeAsync(HttpContext context)// bevat info over volledige httpaanvraag
     {
+
+         // Health endpoint mag zonder API-key worden aangeroepen
+        if (context.Request.Path.Equals(
+            "/api/v2/health",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         var apikey = context.Request.Headers["X-API-KEY"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(apikey))
         {

@@ -8,9 +8,9 @@ public class ItemGroupService : IItemGroupService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Name);
 
     }
-    public async Task<IEnumerable<ItemGroupModel>> GetAllAsync()
+    public async Task<IEnumerable<ItemGroupModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await Item_groupAcces.GetAll();
+        return await Item_groupAcces.GetAll(pagination);
     }
 
     public async Task<ItemGroupModel?> GetByIdAsync(int id)
@@ -45,7 +45,7 @@ public class ItemGroupService : IItemGroupService
     }
 
 
-    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id)
+    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));
@@ -55,7 +55,7 @@ public class ItemGroupService : IItemGroupService
         if (itemGroup == null)
             throw new KeyNotFoundException("Item group not found.");
 
-        return await Item_groupAcces.GetItems(id);
+        return await Item_groupAcces.GetItems(id, pagination);
     }
 
 }

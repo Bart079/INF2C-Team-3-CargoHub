@@ -16,9 +16,9 @@ public class InventoryService : IInventoryService
     if (LocationAcces.ValidatedById(model.Location_ID))
         throw new ArgumentException("Location ID is not valid / existing.", nameof(model.Location_ID));
 }
-    public async Task<IEnumerable<InventoryModel>> GetAllAsync()
+    public async Task<IEnumerable<InventoryModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await InventoryAcces.GetAll();
+        return await InventoryAcces.GetAll(pagination);
     }
 
     public async Task<InventoryModel?> GetByIdAsync(int id)

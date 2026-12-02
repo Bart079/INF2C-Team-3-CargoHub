@@ -25,9 +25,9 @@ public class ClientsController : ControllerBase
     // GET: api/v2/clients
     // Alle clients ophalen
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll( [FromQuery] PaginationQuery pagination)
     {
-        var clients = await _clientService.GetAllAsync();
+        var clients = await _clientService.GetAllAsync(pagination);
         return Ok(clients);
     }
 
@@ -47,14 +47,14 @@ public class ClientsController : ControllerBase
     // GET: api/v2/clients/1/orders
     // Alle orders van een client ophalen
     [HttpGet("{id:int}/orders")]
-    public async Task<IActionResult> GetOrders(int id)
+    public async Task<IActionResult> GetOrders(int id, [FromQuery] PaginationQuery pagination)
     {
         var client = await _clientService.GetByIdAsync(id);
 
         if (client == null)
             return NotFound();
 
-        var orders = await _clientService.GetOrdersAsync(id);
+        var orders = await _clientService.GetOrdersAsync(id, pagination);
 
         return Ok(orders);
     }
