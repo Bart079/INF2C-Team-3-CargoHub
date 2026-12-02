@@ -171,6 +171,10 @@ public class ClientsApiTests : IDisposable
 
         Assert.NotNull(result);
         Assert.NotEmpty(result.Items);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(1, result.Size);
+        Assert.Equal(1, result.TotalItems);
+        Assert.Equal(1, result.TotalPages);
     }
 
 
@@ -212,6 +216,10 @@ public class ClientsApiTests : IDisposable
         Assert.NotNull(result);
         Assert.Single(result.Items);
         Assert.Equal(1, result.Items.Single().Client_ID);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(1, result.Size);
+        Assert.Equal(1, result.TotalItems);
+        Assert.Equal(1, result.TotalPages);
     }
 
     // TEST 5 - POST nieuwe client
@@ -433,8 +441,28 @@ public class ClientsApiTests : IDisposable
         var secondPage = await secondResponse.Content
             .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
 
+        var noPagingResponse = await _client.GetAsync($"{Url}/1/orders");
+        Assert.Equal(HttpStatusCode.OK, noPagingResponse.StatusCode);
+        var noPaging = await noPagingResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var pageOnlyResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=2");
+        Assert.Equal(HttpStatusCode.OK, pageOnlyResponse.StatusCode);
+        var pageOnly = await pageOnlyResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var sizeOnlyResponse = await _client.GetAsync(
+            $"{Url}/1/orders?size=20");
+        Assert.Equal(HttpStatusCode.OK, sizeOnlyResponse.StatusCode);
+        var sizeOnly = await sizeOnlyResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
         Assert.NotNull(firstPage);
         Assert.NotNull(secondPage);
+        Assert.NotNull(noPaging);
+        Assert.NotNull(pageOnly);
+        Assert.NotNull(sizeOnly);
 
         // Controleer de metadata.
         Assert.Equal(1, firstPage.Page);
@@ -449,9 +477,25 @@ public class ClientsApiTests : IDisposable
         Assert.Equal(2, firstPage.TotalPages);
         Assert.Equal(2, secondPage.TotalPages);
 
+        Assert.Equal(1, noPaging.Page);
+        Assert.Equal(21, noPaging.Size);
+        Assert.Equal(21, noPaging.TotalItems);
+        Assert.Equal(1, noPaging.TotalPages);
+        Assert.Equal(2, pageOnly.Page);
+        Assert.Equal(20, pageOnly.Size);
+        Assert.Equal(21, pageOnly.TotalItems);
+        Assert.Equal(2, pageOnly.TotalPages);
+        Assert.Equal(1, sizeOnly.Page);
+        Assert.Equal(20, sizeOnly.Size);
+        Assert.Equal(21, sizeOnly.TotalItems);
+        Assert.Equal(2, sizeOnly.TotalPages);
+
         // Controleer de aantallen.
         Assert.Equal(20, firstPage.Items.Count());
         Assert.Single(secondPage.Items);
+        Assert.Equal(21, noPaging.Items.Count());
+        Assert.Single(pageOnly.Items);
+        Assert.Equal(20, sizeOnly.Items.Count());
 
         // Controleer of alle orders bij client 1 horen.
         Assert.All(firstPage.Items,
@@ -463,6 +507,27 @@ public class ClientsApiTests : IDisposable
         // Controleer of de pagina's geen dubbele orders bevatten.
         Assert.Empty(firstPage.Items.Select(order => order.ID)
             .Intersect(secondPage.Items.Select(order => order.ID)));
+    }
+
+    [Fact]
+    public async Task GetAll_InvalidPaginationParameters_Returns400()
+    {
+        foreach (var query in new[]
+        {
+            "?page=0",
+            "?page=-1",
+            "?size=19",
+            "?size=101"
+        })
+        {
+            var response = await _client.GetAsync($"{Url}{query}");
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        var validResponse = await _client.GetAsync(
+            $"{Url}?page=1&size=20");
+        Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
     }
 
     public void Dispose()

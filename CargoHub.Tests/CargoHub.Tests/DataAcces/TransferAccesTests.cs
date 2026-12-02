@@ -19,7 +19,7 @@ public class TransferAccesTests
         Assert.NotNull(saved);
         Assert.Equal(created.ID, saved.ID);
         Assert.Equal("test-transfer", saved.Reference);
-        Assert.Contains(all, transfer => transfer.ID == created.ID);
+        Assert.Contains(all.Items, transfer => transfer.ID == created.ID);
 
         var updatedTransfer = CreateTransfer("updated-transfer", "processed");
         Assert.True(await TransferAcces.Update(created.ID, updatedTransfer));
@@ -51,7 +51,7 @@ public class TransferAccesTests
             command.ExecuteNonQuery();
         }
 
-        var items = (await TransferAcces.GetItems(transfer.ID)).ToList();
+        var items = (await TransferAcces.GetItems(transfer.ID)).Items.ToList();
 
         var item = Assert.Single(items);
         Assert.Equal(transfer.ID, item.Transfer_ID);

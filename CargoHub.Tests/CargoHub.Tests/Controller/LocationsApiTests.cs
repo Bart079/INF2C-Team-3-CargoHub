@@ -16,9 +16,9 @@ public class LocationsApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var locations =
-            await response.Content.ReadFromJsonAsync<List<LocationModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<LocationModel>>();
         Assert.NotNull(locations);
-        Assert.Contains(locations, result => result.ID == location.ID);
+        Assert.Contains(locations.Items, result => result.ID == location.ID);
     }
 
     [Fact]

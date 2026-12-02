@@ -8,7 +8,7 @@ public class ItemGroupService : IItemGroupService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Name);
 
     }
-    public async Task<IEnumerable<ItemGroupModel>> GetAllAsync(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemGroupModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await Item_groupAcces.GetAll(pagination);
     }
@@ -45,7 +45,7 @@ public class ItemGroupService : IItemGroupService
     }
 
 
-    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));

@@ -157,7 +157,7 @@ public class SupplierServiceTests : IDisposable
     {
         var result = await _service.GetSupplierItemsAsync(0);
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 
     public void Dispose() => _database.Dispose();

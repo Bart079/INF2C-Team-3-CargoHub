@@ -146,7 +146,7 @@ public class ItemServiceTests
         var result = await _service.GetInventoryAsync(-1);
 
         Assert.NotNull(result);
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 
     [Fact]

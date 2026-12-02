@@ -64,7 +64,7 @@ public static class InventoryAcces
         return await connection.QuerySingleAsync<InventoryTotalsModel>(sql, new { itemId });
     }
 
-    public static async Task<IEnumerable<InventoryModel>> GetByItemId(
+    public static async Task<PaginationResponse<InventoryModel>> GetByItemId(
         long itemId, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -84,7 +84,7 @@ public static class InventoryAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<InventoryModel>(
+        return await PaginationHelper.GetPageAsync<InventoryModel>(
             connection,
             sql,
             pagination,

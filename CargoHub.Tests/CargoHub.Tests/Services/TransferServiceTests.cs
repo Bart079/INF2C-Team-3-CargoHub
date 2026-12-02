@@ -131,7 +131,7 @@ public class TransferServiceTests : IDisposable
     {
         var result = await _service.GetItemsAsync(-1);
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class TransferServiceTests : IDisposable
 
         var result = await _service.CommitAsync(transfer.ID);
         var destination = (await InventoryAcces.GetByItemId(item.ID))
-            .Single(inventory => inventory.Location_ID == to.ID);
+            .Items.Single(inventory => inventory.Location_ID == to.ID);
 
         Assert.True(result);
         Assert.Equal(3, destination.Quantity_On_Hand);

@@ -16,7 +16,7 @@ public class ItemLineService : IItemLineService
         }
     }
 
-    public async Task<IEnumerable<ItemLineModel>> GetAllAsync(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemLineModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await Item_lineAcces.GetAll(pagination);
     }
@@ -52,7 +52,7 @@ public class ItemLineService : IItemLineService
     }
 
 
-    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));

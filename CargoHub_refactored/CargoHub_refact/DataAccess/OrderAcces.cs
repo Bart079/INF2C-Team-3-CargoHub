@@ -121,7 +121,7 @@ public static class OrderAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<OrderItemModel>> GetItems(
+    public static async Task<PaginationResponse<OrderItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -137,7 +137,7 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<OrderItemModel>(
+        return await PaginationHelper.GetPageAsync<OrderItemModel>(
             connection,
             sql,
             pagination,

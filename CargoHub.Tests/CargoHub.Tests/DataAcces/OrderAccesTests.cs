@@ -13,7 +13,7 @@ public class OrderAccesTests : IDisposable
 
         var orders = await OrderAcces.GetAll();
 
-        Assert.Single(orders);
+        Assert.Single(orders.Items);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class OrderAccesTests : IDisposable
         var items = await OrderAcces.GetItems(order.ID);
 
         Assert.True(updated);
-        var item = Assert.Single(items);
+        var item = Assert.Single(items.Items);
         Assert.Equal(secondItem.ID, item.Item_ID);
         Assert.Equal(3, item.Amount);
         Assert.Equal(8.25m, item.Unit_Price);
@@ -176,7 +176,7 @@ public class OrderAccesTests : IDisposable
 
         var items = await OrderAcces.GetItems(order.ID);
 
-        var result = Assert.Single(items);
+        var result = Assert.Single(items.Items);
         Assert.Equal(order.ID, result.Order_ID);
         Assert.Equal(item.ID, result.Item_ID);
     }

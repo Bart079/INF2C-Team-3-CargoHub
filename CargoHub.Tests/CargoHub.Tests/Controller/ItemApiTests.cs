@@ -14,7 +14,10 @@ public class ItemApiTests : IDisposable
         var response = await _context.Client.GetAsync(Url);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(await response.Content.ReadFromJsonAsync<List<ItemModel>>());
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<ItemModel>>();
+        Assert.NotNull(result);
+        Assert.NotNull(result.Items);
     }
 
     [Fact]
@@ -109,8 +112,10 @@ public class ItemApiTests : IDisposable
             $"{Url}/{item.ID}/inventory");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(
-            await response.Content.ReadFromJsonAsync<List<InventoryModel>>());
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+        Assert.NotNull(result);
+        Assert.NotNull(result.Items);
     }
 
 
@@ -162,19 +167,26 @@ public class ItemApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
 
-        var firstPage = await firstResponse.Content
-            .ReadFromJsonAsync<List<InventoryModel>>();
+        var firstPageResult = await firstResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
 
         var secondResponse = await _context.Client.GetAsync(
             $"{Url}/{item.ID}/inventory?page=2&size=20&from=2025-01-01&to=2025-01-25&sort=desc");
 
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
 
-        var secondPage = await secondResponse.Content
-            .ReadFromJsonAsync<List<InventoryModel>>();
+        var secondPageResult = await secondResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
 
-        Assert.NotNull(firstPage);
-        Assert.NotNull(secondPage);
+        Assert.NotNull(firstPageResult);
+        Assert.NotNull(secondPageResult);
+        Assert.Equal(25, firstPageResult.TotalItems);
+        Assert.Equal(2, firstPageResult.TotalPages);
+        Assert.Equal(25, secondPageResult.TotalItems);
+        Assert.Equal(2, secondPageResult.TotalPages);
+
+        var firstPage = firstPageResult.Items.ToList();
+        var secondPage = secondPageResult.Items.ToList();
 
         Assert.Equal(20, firstPage.Count);
         Assert.Equal(5, secondPage.Count);

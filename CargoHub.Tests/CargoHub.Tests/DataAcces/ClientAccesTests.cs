@@ -72,6 +72,10 @@ public class ClientAccesTests : IDisposable
         var clients = await ClientAcces.GetAll();
 
         Assert.Single(clients.Items);
+        Assert.Equal(1, clients.Page);
+        Assert.Equal(1, clients.Size);
+        Assert.Equal(1, clients.TotalItems);
+        Assert.Equal(1, clients.TotalPages);
     }
 
     [Fact]
