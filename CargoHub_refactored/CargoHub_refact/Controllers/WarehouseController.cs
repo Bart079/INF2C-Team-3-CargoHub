@@ -14,9 +14,9 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PaginationQuery pagination)
     {
-        var result = await _warehouseService.GetAllAsync();
+        var result = await _warehouseService.GetAllAsync(pagination);
         return Ok(result);
     }
 
@@ -65,13 +65,13 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("{id:int}/locations")]
-    public async Task<IActionResult> GetLocations(int id)
+    public async Task<IActionResult> GetLocations(int id, [FromQuery] PaginationQuery pagination)
     {
         var parent = await _warehouseService.GetByIdAsync(id);
         if (parent == null)
             return NotFound();
 
-        var result = await _warehouseService.GetLocationsAsync(id);
+        var result = await _warehouseService.GetLocationsAsync(id, pagination);
         return Ok(result);
     }
 }

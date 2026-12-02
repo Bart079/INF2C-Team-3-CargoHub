@@ -45,7 +45,7 @@ public static class TransferAcces
     }
 
 
-    public static async Task<IEnumerable<TransferModel>> GetAll()
+    public static async Task<IEnumerable<TransferModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -56,12 +56,14 @@ public static class TransferAcces
                 transfer_status AS Transfer_Status,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Transfer;";
+            FROM Transfer
+            ORDER BY transfer_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<TransferModel>(sql);
+        return await PaginationHelper.GetPagedAsync<TransferModel>(
+            connection, sql, pagination);
     }
 
     public static async Task<TransferModel?> GetById(int id)
@@ -143,7 +145,8 @@ public static class TransferAcces
         return rowsAffected > 0;
     }
 
-    public static async Task<IEnumerable<TransferItemModel>> GetItems(int id)
+    public static async Task<IEnumerable<TransferItemModel>> GetItems(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -152,12 +155,14 @@ public static class TransferAcces
                 item_id AS Item_ID,
                 amount AS Amount
             FROM Transfer_item
-            WHERE transfer_id = @id;";
+            WHERE transfer_id = @id
+            ORDER BY transfer_item_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<TransferItemModel>(sql, new { id });
+        return await PaginationHelper.GetPagedAsync<TransferItemModel>(
+            connection, sql, pagination, new { id });
     }
 
     public static async Task<TransferModel?> GetById(

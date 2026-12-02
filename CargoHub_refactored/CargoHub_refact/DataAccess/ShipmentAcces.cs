@@ -45,7 +45,7 @@ public static class ShipmentAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ShipmentModel>> GetAll()
+    public static async Task<IEnumerable<ShipmentModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -60,12 +60,14 @@ public static class ShipmentAcces
                 payment_type AS Payment_Type,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Shipment;";
+            FROM Shipment
+            ORDER BY shipment_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<ShipmentModel>(sql);
+        return await PaginationHelper.GetPagedAsync<ShipmentModel>(
+            connection, sql, pagination);
     }
 
     public static async Task<ShipmentModel?> GetById(int id)
@@ -157,17 +159,20 @@ public static class ShipmentAcces
         return rowsAffected > 0;
     }
 
-    public static async Task<IEnumerable<int>> GetOrders(int shipmentId)
+    public static async Task<IEnumerable<int>> GetOrders(
+        int shipmentId, PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT order_id
             FROM Shipment
-            WHERE shipment_id = @shipmentId;";
+            WHERE shipment_id = @shipmentId
+            ORDER BY order_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<int>(sql, new { shipmentId });
+        return await PaginationHelper.GetPagedAsync<int>(
+            connection, sql, pagination, new { shipmentId });
     }
 
     public static async Task<bool> UpdateOrders(

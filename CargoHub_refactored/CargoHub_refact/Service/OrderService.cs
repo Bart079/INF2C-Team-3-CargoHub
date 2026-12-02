@@ -19,9 +19,9 @@ public class OrderService : IOrderService
             throw new ArgumentException("Invalid order status.", nameof(model.Order_Status));
         }
 }
-    public async Task<IEnumerable<OrderModel>> GetAllAsync()
+    public async Task<IEnumerable<OrderModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await OrderAcces.GetAll();
+        return await OrderAcces.GetAll(pagination);
     }
 
     public async Task<OrderModel?> GetByIdAsync(int id)
@@ -57,12 +57,12 @@ public class OrderService : IOrderService
     }
 
     //checkt niet of ID ongeldig is of dat er geen orders zijn
-    public async Task<IEnumerable<OrderItemModel>> GetItemsAsync(int id)
+    public async Task<IEnumerable<OrderItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
         return Enumerable.Empty<OrderItemModel>(); //geeft een lege lijst
         
-        return await OrderAcces.GetItems(id);
+        return await OrderAcces.GetItems(id, pagination);
     }
 
     public async Task<bool> UpdateItemsAsync(int id, IEnumerable<OrderItemModel> items)

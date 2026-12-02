@@ -16,9 +16,9 @@ public class ItemLineService : IItemLineService
         }
     }
 
-    public async Task<IEnumerable<ItemLineModel>> GetAllAsync()
+    public async Task<IEnumerable<ItemLineModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await Item_lineAcces.GetAll();
+        return await Item_lineAcces.GetAll(pagination);
     }
     public async Task<ItemLineModel?> GetByIdAsync(int id)
     {
@@ -52,7 +52,7 @@ public class ItemLineService : IItemLineService
     }
 
 
-    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id)
+    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));
@@ -62,7 +62,7 @@ public class ItemLineService : IItemLineService
         if (itemLine == null)
             throw new KeyNotFoundException("Item line not found.");
 
-        return await Item_lineAcces.GetItems(id);
+        return await Item_lineAcces.GetItems(id, pagination);
     }
 
 }

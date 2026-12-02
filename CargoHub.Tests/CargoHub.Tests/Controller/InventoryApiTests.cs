@@ -21,6 +21,52 @@ public class InventoryApiTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAll_PaginationParametersReturnExpectedPages()
+    {
+        var item = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+        for (var index = 0; index < 25; index++)
+            await _context.Database.CreateInventory(item, location);
+
+        var allResponse = await _context.Client.GetAsync(Url);
+        var allInventories =
+            await allResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        var firstResponse = await _context.Client.GetAsync(
+            $"{Url}?page=1&size=20");
+        var firstPage =
+            await firstResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        var secondResponse = await _context.Client.GetAsync(
+            $"{Url}?page=2&size=20");
+        var secondPage =
+            await secondResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        var pageOnlyResponse = await _context.Client.GetAsync(
+            $"{Url}?page=2");
+        var pageOnly =
+            await pageOnlyResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        var sizeOnlyResponse = await _context.Client.GetAsync(
+            $"{Url}?size=7");
+        var sizeOnly =
+            await sizeOnlyResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        Assert.Equal(HttpStatusCode.OK, allResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, pageOnlyResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, sizeOnlyResponse.StatusCode);
+        Assert.Equal(25, allInventories?.Count);
+        Assert.Equal(20, firstPage?.Count);
+        Assert.Equal(5, secondPage?.Count);
+        Assert.Equal(5, pageOnly?.Count);
+        Assert.Equal(7, sizeOnly?.Count);
+        Assert.Empty(firstPage!.Select(inventory => inventory.ID)
+            .Intersect(secondPage!.Select(inventory => inventory.ID)));
+    }
+
+    [Fact]
     public async Task GetById_Existing_Returns200()
     {
         var inventory = await _context.Database.CreateInventory();

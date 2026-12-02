@@ -213,6 +213,49 @@ public class ClientsApiTests : IDisposable
         Assert.Equal(1, orders[0].Client_ID);
     }
 
+    [Fact]
+    public async Task GetOrders_PaginationReturnsNonOverlappingPages()
+    {
+        using (var connection = new SqliteConnection(
+                   new SqliteConnectionStringBuilder
+                   {
+                       DataSource = _dbPath,
+                       Pooling = false
+                   }.ToString()))
+        {
+            await connection.OpenAsync();
+            await connection.ExecuteAsync("""
+                INSERT INTO "Order" (
+                    client_id, order_date, request_date, reference,
+                    customer_po_number, order_status, shipping_notes,
+                    warehouse_id, ship_to_client_id, bill_to_client_id
+                )
+                VALUES (
+                    1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'REF002',
+                    'PO002', 'Pending', '', 1, 1, 1
+                );
+                """);
+        }
+
+        var firstResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=1&size=1");
+        var firstPage =
+            await firstResponse.Content.ReadFromJsonAsync<List<OrderModel>>();
+
+        var secondResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=2&size=1");
+        var secondPage =
+            await secondResponse.Content.ReadFromJsonAsync<List<OrderModel>>();
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Single(firstPage!);
+        Assert.Single(secondPage!);
+        Assert.All(firstPage!, order => Assert.Equal(1, order.Client_ID));
+        Assert.All(secondPage!, order => Assert.Equal(1, order.Client_ID));
+        Assert.NotEqual(firstPage![0].ID, secondPage![0].ID);
+    }
+
     // TEST 5 - POST nieuwe client
     [Fact]
     public async Task Create_Valid_Returns201()

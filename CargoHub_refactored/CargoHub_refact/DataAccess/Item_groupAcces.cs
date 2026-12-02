@@ -4,7 +4,7 @@ public static class Item_groupAcces
 {
     private static string _Table = "Item_group";
 
-    public static async Task<IEnumerable<ItemGroupModel>> GetAll()
+    public static async Task<IEnumerable<ItemGroupModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -13,12 +13,14 @@ public static class Item_groupAcces
                 description AS Description,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item_group;
+            FROM Item_group
+            ORDER BY item_group_id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemGroupModel>(sql);
+        return await PaginationHelper.GetPagedAsync<ItemGroupModel>(
+            connection, sql, pagination);
     }
 
     public static async Task<ItemGroupModel?> GetById(int id)
@@ -84,7 +86,8 @@ public static class Item_groupAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<ItemModel>> GetItems(int id)
+    public static async Task<IEnumerable<ItemModel>> GetItems(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -107,12 +110,14 @@ public static class Item_groupAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE item_group_id = @id;
+            WHERE item_group_id = @id
+            ORDER BY item_id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemModel>(sql, new { id });
+        return await PaginationHelper.GetPagedAsync<ItemModel>(
+            connection, sql, pagination, new { id });
     }
 
     public static bool ValidateById(long id)

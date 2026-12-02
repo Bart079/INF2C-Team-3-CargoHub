@@ -64,7 +64,8 @@ public static class InventoryAcces
         return await connection.QuerySingleAsync<InventoryTotalsModel>(sql, new { itemId });
     }
 
-    public static async Task<IEnumerable<InventoryModel>> GetByItemId(long itemId)
+    public static async Task<IEnumerable<InventoryModel>> GetByItemId(
+        long itemId, PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -78,12 +79,14 @@ public static class InventoryAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Inventory
-            WHERE item_id = @itemId;
+            WHERE item_id = @itemId
+            ORDER BY inventory_id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<InventoryModel>(sql, new { itemId });
+        return await PaginationHelper.GetPagedAsync<InventoryModel>(
+            connection, sql, pagination, new { itemId });
     }
 
     public static async Task<IEnumerable<InventoryModel>> GetByItemIds(
