@@ -62,7 +62,7 @@ public static class SupplierAcces
 
 
 
-    public static async Task<IEnumerable<SupplierModel>> GetAll()
+    public static async Task<IEnumerable<SupplierModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -79,12 +79,14 @@ public static class SupplierAcces
                 reference AS Reference,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Supplier;";
+            FROM Supplier
+            ORDER BY supplier_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<SupplierModel>(sql);
+        return await PaginationHelper.GetPagedAsync<SupplierModel>(
+            connection, sql, pagination);
     }
 
     public static async Task<SupplierModel?> GetById(int id)

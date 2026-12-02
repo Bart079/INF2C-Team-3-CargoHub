@@ -14,9 +14,9 @@ public class TransfersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PaginationQuery pagination)
     {
-        var result = await _transferService.GetAllAsync();
+        var result = await _transferService.GetAllAsync(pagination);
         return Ok(result);
     }
 
@@ -58,13 +58,13 @@ public class TransfersController : ControllerBase
     }
 
     [HttpGet("{id:int}/items")]
-    public async Task<IActionResult> GetItems(int id)
+    public async Task<IActionResult> GetItems(int id, [FromQuery] PaginationQuery pagination)
     {
         var parent = await _transferService.GetByIdAsync(id);
         if (parent == null)
             return NotFound();
 
-        var result = await _transferService.GetItemsAsync(id);
+        var result = await _transferService.GetItemsAsync(id, pagination);
         return Ok(result);
     }
 

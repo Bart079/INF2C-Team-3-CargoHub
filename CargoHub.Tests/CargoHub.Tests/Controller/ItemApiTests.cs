@@ -112,6 +112,37 @@ public class ItemApiTests : IDisposable
     }
 
     [Fact]
+    public async Task GetInventory_PaginationPreservesItemFilterAndUsesStablePages()
+    {
+        var item = await _context.Database.CreateItem();
+        var otherItem = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+
+        for (var index = 0; index < 3; index++)
+            await _context.Database.CreateInventory(item, location);
+        await _context.Database.CreateInventory(otherItem, location);
+
+        var firstResponse = await _context.Client.GetAsync(
+            $"{Url}/{item.ID}/inventory?page=1&size=2");
+        var firstPage =
+            await firstResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        var secondResponse = await _context.Client.GetAsync(
+            $"{Url}/{item.ID}/inventory?page=2&size=2");
+        var secondPage =
+            await secondResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Equal(2, firstPage?.Count);
+        Assert.Single(secondPage!);
+        Assert.All(firstPage!, inventory => Assert.Equal(item.ID, inventory.Item_ID));
+        Assert.All(secondPage!, inventory => Assert.Equal(item.ID, inventory.Item_ID));
+        Assert.Empty(firstPage!.Select(inventory => inventory.ID)
+            .Intersect(secondPage!.Select(inventory => inventory.ID)));
+    }
+
+    [Fact]
     public async Task GetInventory_UnknownItem_Returns404()
     {
         var response = await _context.Client.GetAsync(

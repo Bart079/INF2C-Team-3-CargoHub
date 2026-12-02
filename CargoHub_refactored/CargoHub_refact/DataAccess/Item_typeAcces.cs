@@ -4,7 +4,7 @@ public static class Item_typeAcces
 {
     private static string _Table = "Item_type";
 
-    public static async Task<IEnumerable<ItemTypeModel>> GetAll()
+    public static async Task<IEnumerable<ItemTypeModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -13,12 +13,14 @@ public static class Item_typeAcces
                 description AS Description,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item_type;
+            FROM Item_type
+            ORDER BY item_type_id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemTypeModel>(sql);
+        return await PaginationHelper.GetPagedAsync<ItemTypeModel>(
+            connection, sql, pagination);
     }
 
     public static async Task<ItemTypeModel?> GetById(int id)
@@ -84,7 +86,8 @@ public static class Item_typeAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<ItemModel>> GetItems(int id)
+    public static async Task<IEnumerable<ItemModel>> GetItems(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -107,12 +110,14 @@ public static class Item_typeAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE item_type_id = @id;
+            WHERE item_type_id = @id
+            ORDER BY item_id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemModel>(sql, new { id });
+        return await PaginationHelper.GetPagedAsync<ItemModel>(
+            connection, sql, pagination, new { id });
     }
 
     public static bool ValidateById(long id)
