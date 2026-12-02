@@ -236,7 +236,7 @@ public static class OrderAcces
     }
 
 
-    public static async Task<IEnumerable<OrderModel>> GetByClientId(
+    public static async Task<PaginationResponse<OrderModel>> GetByClientId(
         int clientId, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -260,7 +260,7 @@ public static class OrderAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<OrderModel>(
+        return await PaginationHelper.GetPageAsync<OrderModel>(
             connection,
             sql,
             pagination,

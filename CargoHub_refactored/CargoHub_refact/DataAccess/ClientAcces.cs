@@ -47,7 +47,7 @@ public static class ClientAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ClientModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ClientModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -68,7 +68,7 @@ public static class ClientAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<ClientModel>(
+        return await PaginationHelper.GetPageAsync<ClientModel>(
             connection,
             sql,
             pagination,
