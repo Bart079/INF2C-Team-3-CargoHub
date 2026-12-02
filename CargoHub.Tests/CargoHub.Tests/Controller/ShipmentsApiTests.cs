@@ -66,7 +66,8 @@ public class ShipmentsApiTests : IDisposable
 
         connection.Execute("""
             CREATE TABLE "Order" (
-                order_id INTEGER PRIMARY KEY AUTOINCREMENT
+                order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE Item (

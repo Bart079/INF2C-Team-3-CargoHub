@@ -126,16 +126,13 @@ public static class OrderAcces
     {
         const string sql = """
             SELECT
-                order_item.order_item_id AS ID,
-                order_item.order_id AS Order_ID,
-                order_item.item_id AS Item_ID,
-                order_item.amount AS Amount,
-                order_item.unit_price AS Unit_Price,
-                item.updated_at AS Updated_At
-            FROM Order_item AS order_item
-            INNER JOIN Item AS item
-                ON item.item_id = order_item.item_id
-            WHERE order_item.order_id = @id;
+                order_item_id AS ID,
+                order_id AS Order_ID,
+                item_id AS Item_ID,
+                amount AS Amount,
+                unit_price AS Unit_Price
+            FROM Order_item
+            WHERE order_id = @id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
@@ -145,7 +142,6 @@ public static class OrderAcces
             sql,
             pagination,
             new { id },
-            updatedAtColumn: "Updated_At",
             idColumn: "ID");
     }
 

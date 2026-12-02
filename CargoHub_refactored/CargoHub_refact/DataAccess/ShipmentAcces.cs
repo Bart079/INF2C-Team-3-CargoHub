@@ -60,14 +60,17 @@ public static class ShipmentAcces
                 payment_type AS Payment_Type,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Shipment
-            ORDER BY shipment_id;";
+            FROM Shipment;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<ShipmentModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ShipmentModel?> GetById(int id)
@@ -163,16 +166,22 @@ public static class ShipmentAcces
         int shipmentId, PaginationQuery? pagination = null)
     {
         const string sql = @"
-            SELECT order_id
-            FROM Shipment
-            WHERE shipment_id = @shipmentId
-            ORDER BY order_id;";
+            SELECT o.order_id AS ID,
+                   o.updated_at AS Updated_At
+            FROM Shipment AS s
+            INNER JOIN ""Order"" AS o ON o.order_id = s.order_id
+            WHERE s.shipment_id = @shipmentId;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<int>(
-            connection, sql, pagination, new { shipmentId });
+            connection,
+            sql,
+            pagination,
+            new { shipmentId },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<bool> UpdateOrders(
