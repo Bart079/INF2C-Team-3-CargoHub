@@ -21,14 +21,17 @@ public static class OrderAcces
                 bill_to_client_id AS Bill_To_Client_ID,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM "Order"
-            ORDER BY order_id;
+            FROM "Order";
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<OrderModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<OrderModel?> GetById(int id)
@@ -123,20 +126,27 @@ public static class OrderAcces
     {
         const string sql = """
             SELECT
-                order_item_id AS ID,
-                order_id AS Order_ID,
-                item_id AS Item_ID,
-                amount AS Amount,
-                unit_price AS Unit_Price
-            FROM Order_item
-            WHERE order_id = @id
-            ORDER BY order_item_id;
+                order_item.order_item_id AS ID,
+                order_item.order_id AS Order_ID,
+                order_item.item_id AS Item_ID,
+                order_item.amount AS Amount,
+                order_item.unit_price AS Unit_Price,
+                item.updated_at AS Updated_At
+            FROM Order_item AS order_item
+            INNER JOIN Item AS item
+                ON item.item_id = order_item.item_id
+            WHERE order_item.order_id = @id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<OrderItemModel>(
-            connection, sql, pagination, new { id });
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<bool> UpdateItems(int id, IEnumerable<OrderItemModel> items)
@@ -249,14 +259,18 @@ public static class OrderAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM ""Order""
-            WHERE client_id = @clientId
-            ORDER BY order_id;";
+            WHERE client_id = @clientId;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<OrderModel>(
-            connection, sql, pagination, new { clientId });
+            connection,
+            sql,
+            pagination,
+            new { clientId },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<bool> ValidateId(int id)

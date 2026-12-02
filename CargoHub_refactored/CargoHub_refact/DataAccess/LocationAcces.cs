@@ -14,14 +14,17 @@ public static class LocationAcces
                 name AS Name,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Location
-            ORDER BY location_id;
+            FROM Location;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<LocationModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<LocationModel?> GetById(int id)
@@ -154,13 +157,17 @@ public static class LocationAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Location
-            WHERE warehouse_id = @id
-            ORDER BY location_id;";
+            WHERE warehouse_id = @id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<LocationModel>(
-            connection, sql, pagination, new { id });
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 }

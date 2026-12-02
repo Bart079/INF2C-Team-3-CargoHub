@@ -63,8 +63,7 @@ public static class ClientAcces
                 contact_email AS Contact_Email,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Client
-            ORDER BY client_id";
+            FROM Client";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
@@ -72,7 +71,9 @@ public static class ClientAcces
         return await PaginationHelper.GetPagedAsync<ClientModel>(
             connection,
             sql,
-            pagination
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID"
         );
     }
     public static async Task<ClientModel?> GetById(int id)

@@ -79,14 +79,18 @@ public static class InventoryAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Inventory
-            WHERE item_id = @itemId
-            ORDER BY inventory_id;
+            WHERE item_id = @itemId;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<InventoryModel>(
-            connection, sql, pagination, new { itemId });
+            connection,
+            sql,
+            pagination,
+            new { itemId },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<IEnumerable<InventoryModel>> GetByItemIds(
@@ -212,8 +216,7 @@ public static class InventoryAcces
                 quantity_allocated AS Quantity_Allocated,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Inventory
-            ORDER BY inventory_id";
+            FROM Inventory";
         
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
@@ -221,7 +224,9 @@ public static class InventoryAcces
         return await PaginationHelper.GetPagedAsync<InventoryModel>(
             connection,
             sql,
-            pagination
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID"
         );
     }
     public static async Task<InventoryModel?> GetById(int id)

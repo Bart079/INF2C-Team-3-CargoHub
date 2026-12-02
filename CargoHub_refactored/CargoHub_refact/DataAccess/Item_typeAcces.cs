@@ -13,14 +13,17 @@ public static class Item_typeAcces
                 description AS Description,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item_type
-            ORDER BY item_type_id;
+            FROM Item_type;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<ItemTypeModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemTypeModel?> GetById(int id)
@@ -110,14 +113,18 @@ public static class Item_typeAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE item_type_id = @id
-            ORDER BY item_id;
+            WHERE item_type_id = @id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination, new { id });
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static bool ValidateById(long id)

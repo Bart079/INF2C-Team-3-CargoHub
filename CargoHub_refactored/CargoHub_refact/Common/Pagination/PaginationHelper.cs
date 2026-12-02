@@ -6,25 +6,80 @@ public static class PaginationHelper
         IDbConnection connection,
         string sql,
         PaginationQuery? pagination = null,
-        object? parameters = null)
+        object? parameters = null,
+        string? updatedAtColumn = null,
+        string? idColumn = null)
     {
-        if (pagination is null || !pagination.HasPagination)
+        pagination ??= new PaginationQuery();
+
+        var hasFilteringOrSorting =
+            pagination.From.HasValue ||
+            pagination.To.HasValue ||
+            !string.IsNullOrWhiteSpace(pagination.Sort);
+
+        if (hasFilteringOrSorting &&
+            (updatedAtColumn is null || idColumn is null))
         {
-            return await connection.QueryAsync<T>(sql, parameters);
+            throw new ArgumentException(
+                "Filtering and sorting require configured updated_at and ID columns.");
         }
 
+        var query = sql.Trim().TrimEnd(';');
         var sqlParameters = new DynamicParameters(parameters);
 
-        sqlParameters.Add("Size", pagination.EffectiveSize);
-        sqlParameters.Add("Offset", pagination.Offset);
+        if (idColumn is null)
+        {
+            if (!pagination.HasPagination)
+                return await connection.QueryAsync<T>(sql, parameters);
+        }
+        else
+        {
+            query = $"SELECT * FROM ({query}) AS Results";
 
-        string pagedSql = $@"
-            {sql.Trim().TrimEnd(';')}
-            LIMIT @Size OFFSET @Offset;";
+            var conditions = new List<string>();
 
-        return await connection.QueryAsync<T>(
-            pagedSql,
-            sqlParameters
-        );
+            if (pagination.From.HasValue)
+            {
+                conditions.Add($"date(Results.{updatedAtColumn}) >= @From");
+                sqlParameters.Add(
+                    "From",
+                    pagination.From.Value.ToString("yyyy-MM-dd"));
+            }
+
+            if (pagination.To.HasValue)
+            {
+                conditions.Add($"date(Results.{updatedAtColumn}) <= @To");
+                sqlParameters.Add(
+                    "To",
+                    pagination.To.Value.ToString("yyyy-MM-dd"));
+            }
+
+            if (conditions.Count > 0)
+                query += " WHERE " + string.Join(" AND ", conditions);
+
+            if (!string.IsNullOrWhiteSpace(pagination.Sort))
+            {
+                var direction = pagination.Sort.ToLowerInvariant();
+                if (direction != "asc" && direction != "desc")
+                    throw new ArgumentException("Sort must be asc or desc.");
+
+                query +=
+                    $" ORDER BY Results.{updatedAtColumn} {direction.ToUpperInvariant()}," +
+                    $" Results.{idColumn} ASC";
+            }
+            else
+            {
+                query += $" ORDER BY Results.{idColumn} ASC";
+            }
+        }
+
+        if (pagination.HasPagination)
+        {
+            sqlParameters.Add("Size", pagination.EffectiveSize);
+            sqlParameters.Add("Offset", pagination.Offset);
+            query += " LIMIT @Size OFFSET @Offset";
+        }
+
+        return await connection.QueryAsync<T>(query, sqlParameters);
     }
 }

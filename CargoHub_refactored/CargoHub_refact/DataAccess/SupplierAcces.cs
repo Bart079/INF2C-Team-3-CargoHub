@@ -79,14 +79,17 @@ public static class SupplierAcces
                 reference AS Reference,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Supplier
-            ORDER BY supplier_id;";
+            FROM Supplier;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<SupplierModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<SupplierModel?> GetById(int id)
