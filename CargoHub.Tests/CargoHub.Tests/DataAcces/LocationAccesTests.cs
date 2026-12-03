@@ -13,7 +13,7 @@ public class LocationAccesTests : IDisposable
 
         var locations = await LocationAcces.GetAll();
 
-        Assert.Single(locations);
+        Assert.Single(locations.Items);
     }
 
     [Fact]
@@ -132,7 +132,8 @@ public class LocationAccesTests : IDisposable
         });
         await _database.CreateLocation();
 
-        var locations = await LocationAcces.GetWarehousesLocations(first.Warehouse_ID);
+        var locations = (await LocationAcces.GetWarehousesLocations(
+            first.Warehouse_ID)).Items;
 
         Assert.Equal(2, locations.Count());
         Assert.Contains(locations, location => location.ID == first.ID);

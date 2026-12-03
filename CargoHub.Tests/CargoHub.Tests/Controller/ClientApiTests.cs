@@ -166,12 +166,17 @@ public class ClientsApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var clients = await response.Content
-            .ReadFromJsonAsync<List<ClientModel>>();
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<ClientModel>>();
 
-        Assert.NotNull(clients);
-        Assert.NotEmpty(clients);
+        Assert.NotNull(result);
+        Assert.NotEmpty(result.Items);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(1, result.Size);
+        Assert.Equal(1, result.TotalItems);
+        Assert.Equal(1, result.TotalPages);
     }
+
 
     // TEST 2 - GET bestaande client
     [Fact]
@@ -205,55 +210,16 @@ public class ClientsApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var orders = await response.Content
-            .ReadFromJsonAsync<List<OrderModel>>();
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
 
-        Assert.NotNull(orders);
-        Assert.Single(orders);
-        Assert.Equal(1, orders[0].Client_ID);
-    }
-
-    [Fact]
-    public async Task GetOrders_PaginationReturnsNonOverlappingPages()
-    {
-        using (var connection = new SqliteConnection(
-                   new SqliteConnectionStringBuilder
-                   {
-                       DataSource = _dbPath,
-                       Pooling = false
-                   }.ToString()))
-        {
-            await connection.OpenAsync();
-            await connection.ExecuteAsync("""
-                INSERT INTO "Order" (
-                    client_id, order_date, request_date, reference,
-                    customer_po_number, order_status, shipping_notes,
-                    warehouse_id, ship_to_client_id, bill_to_client_id
-                )
-                VALUES (
-                    1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'REF002',
-                    'PO002', 'Pending', '', 1, 1, 1
-                );
-                """);
-        }
-
-        var firstResponse = await _client.GetAsync(
-            $"{Url}/1/orders?page=1&size=1");
-        var firstPage =
-            await firstResponse.Content.ReadFromJsonAsync<List<OrderModel>>();
-
-        var secondResponse = await _client.GetAsync(
-            $"{Url}/1/orders?page=2&size=1");
-        var secondPage =
-            await secondResponse.Content.ReadFromJsonAsync<List<OrderModel>>();
-
-        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
-        Assert.Single(firstPage!);
-        Assert.Single(secondPage!);
-        Assert.All(firstPage!, order => Assert.Equal(1, order.Client_ID));
-        Assert.All(secondPage!, order => Assert.Equal(1, order.Client_ID));
-        Assert.NotEqual(firstPage![0].ID, secondPage![0].ID);
+        Assert.NotNull(result);
+        Assert.Single(result.Items);
+        Assert.Equal(1, result.Items.Single().Client_ID);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(1, result.Size);
+        Assert.Equal(1, result.TotalItems);
+        Assert.Equal(1, result.TotalPages);
     }
 
     // TEST 5 - POST nieuwe client
@@ -422,6 +388,146 @@ public class ClientsApiTests : IDisposable
             $"{Url}/999999/orders");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // TEST 15 - GET orders Pagination returned geen overlappende pagina's
+    [Fact]
+    public async Task GetOrders_PaginationReturnsNonOverlappingPages()
+    {
+        using (var connection = new SqliteConnection(
+                   new SqliteConnectionStringBuilder
+                   {
+                       DataSource = _dbPath,
+                       Pooling = false
+                   }.ToString()))
+        {
+            await connection.OpenAsync();
+
+            // Maak 20 extra orders aan.
+            // Er bestaat al 1 order in de testdatabase.
+            await connection.ExecuteAsync("""
+            WITH RECURSIVE numbers(n) AS (
+                SELECT 1
+                UNION ALL
+                SELECT n + 1 FROM numbers WHERE n < 20
+            )
+            INSERT INTO "Order" (
+                client_id, order_date, request_date,
+                reference, customer_po_number, order_status,
+                shipping_notes, warehouse_id,
+                ship_to_client_id, bill_to_client_id
+            )
+            SELECT
+                1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+                'REF-' || n, 'PO-' || n, 'Pending',
+                '', 1, 1, 1
+            FROM numbers;
+            """);
+        }
+
+        var firstResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=1&size=20");
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        var firstPage = await firstResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var secondResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=2&size=20");
+
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+
+        var secondPage = await secondResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var noPagingResponse = await _client.GetAsync($"{Url}/1/orders");
+        Assert.Equal(HttpStatusCode.OK, noPagingResponse.StatusCode);
+        var noPaging = await noPagingResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var pageOnlyResponse = await _client.GetAsync(
+            $"{Url}/1/orders?page=2");
+        Assert.Equal(HttpStatusCode.OK, pageOnlyResponse.StatusCode);
+        var pageOnly = await pageOnlyResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        var sizeOnlyResponse = await _client.GetAsync(
+            $"{Url}/1/orders?size=20");
+        Assert.Equal(HttpStatusCode.OK, sizeOnlyResponse.StatusCode);
+        var sizeOnly = await sizeOnlyResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderModel>>();
+
+        Assert.NotNull(firstPage);
+        Assert.NotNull(secondPage);
+        Assert.NotNull(noPaging);
+        Assert.NotNull(pageOnly);
+        Assert.NotNull(sizeOnly);
+
+        // Controleer de metadata.
+        Assert.Equal(1, firstPage.Page);
+        Assert.Equal(2, secondPage.Page);
+
+        Assert.Equal(20, firstPage.Size);
+        Assert.Equal(20, secondPage.Size);
+
+        Assert.Equal(21, firstPage.TotalItems);
+        Assert.Equal(21, secondPage.TotalItems);
+
+        Assert.Equal(2, firstPage.TotalPages);
+        Assert.Equal(2, secondPage.TotalPages);
+
+        Assert.Equal(1, noPaging.Page);
+        Assert.Equal(21, noPaging.Size);
+        Assert.Equal(21, noPaging.TotalItems);
+        Assert.Equal(1, noPaging.TotalPages);
+        Assert.Equal(2, pageOnly.Page);
+        Assert.Equal(20, pageOnly.Size);
+        Assert.Equal(21, pageOnly.TotalItems);
+        Assert.Equal(2, pageOnly.TotalPages);
+        Assert.Equal(1, sizeOnly.Page);
+        Assert.Equal(20, sizeOnly.Size);
+        Assert.Equal(21, sizeOnly.TotalItems);
+        Assert.Equal(2, sizeOnly.TotalPages);
+
+        // Controleer de aantallen.
+        Assert.Equal(20, firstPage.Items.Count());
+        Assert.Single(secondPage.Items);
+        Assert.Equal(21, noPaging.Items.Count());
+        Assert.Single(pageOnly.Items);
+        Assert.Equal(20, sizeOnly.Items.Count());
+
+        // Controleer of alle orders bij client 1 horen.
+        Assert.All(firstPage.Items,
+            order => Assert.Equal(1, order.Client_ID));
+
+        Assert.All(secondPage.Items,
+            order => Assert.Equal(1, order.Client_ID));
+
+        // Controleer of de pagina's geen dubbele orders bevatten.
+        Assert.Empty(firstPage.Items.Select(order => order.ID)
+            .Intersect(secondPage.Items.Select(order => order.ID)));
+    }
+
+    [Fact]
+    public async Task GetAll_InvalidPaginationParameters_Returns400()
+    {
+        foreach (var query in new[]
+        {
+            "?page=0",
+            "?page=-1",
+            "?size=19",
+            "?size=101"
+        })
+        {
+            var response = await _client.GetAsync($"{Url}{query}");
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        var validResponse = await _client.GetAsync(
+            $"{Url}?page=1&size=20");
+        Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
     }
 
     public void Dispose()

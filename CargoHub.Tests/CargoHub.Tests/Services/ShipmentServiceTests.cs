@@ -269,7 +269,7 @@ public class ShipmentServiceTests : IDisposable
 
         var orders = await _service.GetOrdersAsync(shipment.ID);
 
-        Assert.Equal(new[] { shipment.Order_ID }, orders);
+        Assert.Equal(new[] { shipment.Order_ID }, orders.Items);
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public class ShipmentServiceTests : IDisposable
             shipment.ID,
             [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 3)]);
 
-        var items = (await _service.GetItemsAsync(shipment.ID)).ToList();
+        var items = (await _service.GetItemsAsync(shipment.ID)).Items.ToList();
 
         var savedItem = Assert.Single(items);
         Assert.Equal((int)item.ID, savedItem.Item_ID);
@@ -299,7 +299,7 @@ public class ShipmentServiceTests : IDisposable
         var orders = await _service.GetOrdersAsync(shipment.ID);
 
         Assert.True(updated);
-        Assert.Equal(new[] { newOrder.ID }, orders);
+        Assert.Equal(new[] { newOrder.ID }, orders.Items);
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public class ShipmentServiceTests : IDisposable
                 new ShipmentItemModel(0, shipment.ID, (int)item.ID, 5)
             ]);
         var savedInventory = await InventoryAcces.GetById(inventory.ID);
-        var savedItems = (await _service.GetItemsAsync(shipment.ID)).ToList();
+        var savedItems = (await _service.GetItemsAsync(shipment.ID)).Items.ToList();
 
         Assert.True(updated);
         Assert.Equal(7, savedInventory!.Quantity_Ordered);
@@ -401,7 +401,7 @@ public class ShipmentServiceTests : IDisposable
 
         Assert.True(updated);
         Assert.Equal(0, savedInventory!.Quantity_Ordered);
-        Assert.Empty(savedItems);
+        Assert.Empty(savedItems.Items);
     }
 
     [Fact]
@@ -413,7 +413,7 @@ public class ShipmentServiceTests : IDisposable
         var updated = await _service.UpdateItemsAsync(
             shipment.ID,
             [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 2)]);
-        var savedItems = (await _service.GetItemsAsync(shipment.ID)).ToList();
+        var savedItems = (await _service.GetItemsAsync(shipment.ID)).Items.ToList();
 
         Assert.True(updated);
         Assert.Equal(2, Assert.Single(savedItems).Amount);
@@ -428,13 +428,13 @@ public class ShipmentServiceTests : IDisposable
     [Fact]
     public async Task GetOrders_InvalidId_ReturnsEmpty()
     {
-        Assert.Empty(await _service.GetOrdersAsync(-1));
+        Assert.Empty((await _service.GetOrdersAsync(-1)).Items);
     }
 
     [Fact]
     public async Task GetItems_InvalidId_ReturnsEmpty()
     {
-        Assert.Empty(await _service.GetItemsAsync(-1));
+        Assert.Empty((await _service.GetItemsAsync(-1)).Items);
     }
 
     private async Task<ShipmentModel> CreateStoredShipment()

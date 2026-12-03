@@ -4,7 +4,7 @@ public static class LocationAcces
 {
     private static string _Table = "Location";
 
-    public static async Task<IEnumerable<LocationModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<LocationModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -19,7 +19,7 @@ public static class LocationAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<LocationModel>(
+        return await PaginationHelper.GetPageAsync<LocationModel>(
             connection,
             sql,
             pagination,
@@ -145,7 +145,7 @@ public static class LocationAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<LocationModel>> GetWarehousesLocations(
+    public static async Task<PaginationResponse<LocationModel>> GetWarehousesLocations(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -162,7 +162,7 @@ public static class LocationAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<LocationModel>(
+        return await PaginationHelper.GetPageAsync<LocationModel>(
             connection,
             sql,
             pagination,

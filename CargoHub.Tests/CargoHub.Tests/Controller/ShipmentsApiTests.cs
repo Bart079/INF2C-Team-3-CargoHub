@@ -176,10 +176,10 @@ public class ShipmentsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var shipments = await response.Content
-            .ReadFromJsonAsync<List<ShipmentModel>>();
+            .ReadFromJsonAsync<PaginationResponse<ShipmentModel>>();
 
         Assert.NotNull(shipments);
-        Assert.NotEmpty(shipments);
+        Assert.NotEmpty(shipments.Items);
     }
 
     // TEST 2 - GET bestaande shipment
@@ -215,11 +215,11 @@ public class ShipmentsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var orders = await response.Content
-            .ReadFromJsonAsync<List<int>>();
+            .ReadFromJsonAsync<PaginationResponse<int>>();
 
         Assert.NotNull(orders);
-        Assert.Single(orders);
-        Assert.Equal(1, orders[0]);
+        Assert.Single(orders.Items);
+        Assert.Equal(1, orders.Items.Single());
     }
 
     // TEST 5 - GET items van shipment
@@ -231,12 +231,12 @@ public class ShipmentsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var items = await response.Content
-            .ReadFromJsonAsync<List<ShipmentItemModel>>();
+            .ReadFromJsonAsync<PaginationResponse<ShipmentItemModel>>();
 
         Assert.NotNull(items);
-        Assert.Single(items);
-        Assert.Equal(1, items[0].Item_ID);
-        Assert.Equal(2, items[0].Amount);
+        Assert.Single(items.Items);
+        Assert.Equal(1, items.Items.Single().Item_ID);
+        Assert.Equal(2, items.Items.Single().Amount);
     }
 
     // TEST 6 - POST nieuwe shipment
@@ -309,10 +309,10 @@ public class ShipmentsApiTests : IDisposable
 
         var getResponse = await _client.GetAsync($"{Url}/1/orders");
         var orders = await getResponse.Content
-            .ReadFromJsonAsync<List<int>>();
+            .ReadFromJsonAsync<PaginationResponse<int>>();
 
         Assert.NotNull(orders);
-        Assert.Equal(new[] { 2 }, orders);
+        Assert.Equal(new[] { 2 }, orders.Items);
     }
 
     // TEST 10 - PUT items van shipment
@@ -331,11 +331,11 @@ public class ShipmentsApiTests : IDisposable
 
         var getResponse = await _client.GetAsync($"{Url}/1/items");
         var updatedItems = await getResponse.Content
-            .ReadFromJsonAsync<List<ShipmentItemModel>>();
+            .ReadFromJsonAsync<PaginationResponse<ShipmentItemModel>>();
 
         Assert.NotNull(updatedItems);
-        Assert.Single(updatedItems);
-        Assert.Equal(4, updatedItems[0].Amount);
+        Assert.Single(updatedItems.Items);
+        Assert.Equal(4, updatedItems.Items.Single().Amount);
     }
 
     // TEST 11 - DELETE shipment zonder gekoppelde items

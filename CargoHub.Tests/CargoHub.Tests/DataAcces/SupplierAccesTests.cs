@@ -101,7 +101,7 @@ public class SupplierAccesTests : IDisposable
         var suppliers = await SupplierAcces.GetAll();
 
         // Assert
-        Assert.Single(suppliers);
+        Assert.Single(suppliers.Items);
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class SupplierAccesTests : IDisposable
 
         // Act
         var items = (await ItemAcces.GetSupplierItemsById(
-            supplier.ID)).ToList();
+            supplier.ID)).Items.ToList();
 
         // Assert
         Assert.Single(items);

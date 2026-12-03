@@ -117,6 +117,6 @@ public class WarehouseServiceTests
     public async Task GetLocations_InvalidId_ReturnsEmpty()
     {
         var result = await _service.GetLocationsAsync(0);
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 }

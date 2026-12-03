@@ -10,7 +10,7 @@ public class LocationService : ILocationService
             ArgumentException.ThrowIfNullOrWhiteSpace(model.Code);
             ArgumentException.ThrowIfNullOrWhiteSpace(model.Name, nameof(model.Name));
     }
-    public async Task<IEnumerable<LocationModel>> GetAllAsync(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<LocationModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await LocationAcces.GetAll(pagination);
     }

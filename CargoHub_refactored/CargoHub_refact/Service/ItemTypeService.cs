@@ -12,7 +12,7 @@ public class ItemTypeService : IItemTypeService
         if (Item_typeAcces.ValidatedByName(model.Name))
             throw new ArgumentException("Invalid type name.", nameof(model.Name));
     }
-    public async Task<IEnumerable<ItemTypeModel>> GetAllAsync(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemTypeModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await Item_typeAcces.GetAll(pagination);
     }
@@ -50,10 +50,10 @@ public class ItemTypeService : IItemTypeService
         return await Item_typeAcces.Delete(id);
     }
 
-    public async Task<IEnumerable<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-        return Enumerable.Empty<ItemModel>(); //geeft een lege lijst
+        return PaginationResponse<ItemModel>.Empty(pagination); //geeft een lege lijst
 
         return await Item_typeAcces.GetItems(id, pagination);
     }

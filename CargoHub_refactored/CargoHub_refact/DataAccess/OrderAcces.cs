@@ -4,7 +4,7 @@ public static class OrderAcces
 {
     private static string _Table = "\"Order\"";
 
-    public static async Task<IEnumerable<OrderModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<OrderModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -26,7 +26,7 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<OrderModel>(
+        return await PaginationHelper.GetPageAsync<OrderModel>(
             connection,
             sql,
             pagination,
@@ -121,7 +121,7 @@ public static class OrderAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<OrderItemModel>> GetItems(
+    public static async Task<PaginationResponse<OrderItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -137,7 +137,7 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<OrderItemModel>(
+        return await PaginationHelper.GetPageAsync<OrderItemModel>(
             connection,
             sql,
             pagination,
@@ -236,7 +236,7 @@ public static class OrderAcces
     }
 
 
-    public static async Task<IEnumerable<OrderModel>> GetByClientId(
+    public static async Task<PaginationResponse<OrderModel>> GetByClientId(
         int clientId, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -260,7 +260,7 @@ public static class OrderAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<OrderModel>(
+        return await PaginationHelper.GetPageAsync<OrderModel>(
             connection,
             sql,
             pagination,

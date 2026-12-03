@@ -62,7 +62,7 @@ public static class SupplierAcces
 
 
 
-    public static async Task<IEnumerable<SupplierModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<SupplierModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -84,7 +84,7 @@ public static class SupplierAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<SupplierModel>(
+        return await PaginationHelper.GetPageAsync<SupplierModel>(
             connection,
             sql,
             pagination,

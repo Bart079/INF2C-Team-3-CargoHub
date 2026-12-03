@@ -35,7 +35,7 @@ public class TransferService : ITransferService
                 "From and to location cannot be the same.");
         }
     }
-    public async Task<IEnumerable<TransferModel>> GetAllAsync(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<TransferModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await TransferAcces.GetAll(pagination);
     }
@@ -90,11 +90,11 @@ public class TransferService : ITransferService
         return await TransferAcces.Delete(id);
     }
 
-    public async Task<IEnumerable<TransferItemModel>> GetItemsAsync(
+    public async Task<PaginationResponse<TransferItemModel>> GetItemsAsync(
         int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-        return Enumerable.Empty<TransferItemModel>(); //geeft een lege lijst
+        return PaginationResponse<TransferItemModel>.Empty(pagination); //geeft een lege lijst
         
         return await TransferAcces.GetItems(id, pagination);
     }
