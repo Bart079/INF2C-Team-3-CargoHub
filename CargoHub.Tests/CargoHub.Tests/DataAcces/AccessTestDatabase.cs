@@ -44,7 +44,7 @@ public sealed class AccessTestDatabase : IDisposable
         AccountAcces.CreateTable(Path);
         return AccountAcces.Create(new AccountModel
         {
-            Role = "test",
+            Role = "user",
             Naam = "Test Account",
             Email = $"account-{Guid.NewGuid():N}@example.com"
         }, Path);

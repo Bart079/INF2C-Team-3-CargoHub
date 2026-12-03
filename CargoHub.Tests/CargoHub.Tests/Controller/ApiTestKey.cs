@@ -9,7 +9,7 @@ internal static class ApiTestKey
         AccountAcces.CreateTable(path);
         var account = await AccountAcces.Create(new AccountModel
         {
-            Role = "test",
+            Role = "user",
             Naam = appName,
             Email = $"account-{Guid.NewGuid():N}@example.com"
         }, path);

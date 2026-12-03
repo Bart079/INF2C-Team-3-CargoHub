@@ -49,6 +49,20 @@ public async Task Create_ValidAppName_ReturnsApiKey()
 }
 
 [Fact]
+public async Task GetAccountId_ValidApiKey_ReturnsRelatedAccountId()
+{
+    AccountAcces.CreateTable(_database.Path);
+    UserAcces.CreateTable(_database.Path);
+    var account = await _database.CreateAccount();
+    var apiKey = await UserAcces.Create(
+        "TestApp", account.AccountId, _database.Path);
+
+    var accountId = await UserAcces.GetAccountId(apiKey, _database.Path);
+
+    Assert.Equal(account.AccountId, accountId);
+}
+
+[Fact]
 public async Task Create_EmptyAppName_ThrowsArgumentException()
 {   //arrange tabel
     AccountAcces.CreateTable(_database.Path);

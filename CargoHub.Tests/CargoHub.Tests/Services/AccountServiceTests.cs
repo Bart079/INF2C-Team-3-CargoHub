@@ -23,6 +23,16 @@ public class AccountServiceTests
     }
 
     [Fact]
+    public async Task Create_UnsupportedRole_ThrowsArgumentException()
+    {
+        var account = ValidAccount();
+        account.Role = "operator";
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync(account));
+    }
+
+    [Fact]
     public async Task Create_EmptyName_ThrowsArgumentException()
     {
         var account = ValidAccount();
@@ -71,6 +81,16 @@ public class AccountServiceTests
     {
         var account = ValidAccount();
         account.Email = "ongeldig";
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.UpdateAsync(1, account));
+    }
+
+    [Fact]
+    public async Task Update_UnsupportedRole_ThrowsArgumentException()
+    {
+        var account = ValidAccount();
+        account.Role = "operator";
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => _service.UpdateAsync(1, account));

@@ -128,8 +128,7 @@ public static class UserAcces
         if (string.IsNullOrWhiteSpace(apiKey))
             return null;
 
-        var apiKeyHash = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
+        var apiKeyHash = HashApiKey(apiKey);
 
         const string sql = @"
             SELECT user_id
@@ -142,4 +141,27 @@ public static class UserAcces
         return await connection.QuerySingleOrDefaultAsync<int?>(
             sql, new { ApiKeyHash = apiKeyHash });
     }
+
+    public static async Task<int?> GetAccountId(string apiKey, string? path = null)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return null;
+
+        var apiKeyHash = HashApiKey(apiKey);
+
+        const string sql = @"
+            SELECT account_id
+            FROM User
+            WHERE api_key_hash = @ApiKeyHash
+            LIMIT 1;";
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        return await connection.QuerySingleOrDefaultAsync<int?>(
+            sql, new { ApiKeyHash = apiKeyHash });
+    }
+
+    private static string HashApiKey(string apiKey) =>
+        Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
 }

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
-using Project.DataAccess;
 
 public class AccountsApiTests : IDisposable
 {
@@ -12,7 +11,7 @@ public class AccountsApiTests : IDisposable
     {
         return new AccountModel
         {
-            Role = "operator",
+            Role = "user",
             Naam = "Nieuwe Test Account",
             Email = $"account-{Guid.NewGuid():N}@example.com"
         };
@@ -67,6 +66,36 @@ public class AccountsApiTests : IDisposable
         Assert.NotNull(created);
         Assert.True(created.AccountId > 0);
         Assert.NotNull(response.Headers.Location);
+    }
+
+    [Theory]
+    [InlineData("root")]
+    [InlineData("admin")]
+    [InlineData("user")]
+    [InlineData("manager")]
+    public async Task Create_AllowedRole_Returns201(string role)
+    {
+        var account = ValidAccount();
+        account.Role = role;
+
+        var response = await _context.Client.PostAsJsonAsync(Url, account);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created =
+            await response.Content.ReadFromJsonAsync<AccountModel>();
+        Assert.NotNull(created);
+        Assert.Equal(role, created.Role);
+    }
+
+    [Fact]
+    public async Task Create_UnsupportedRole_Returns400()
+    {
+        var account = ValidAccount();
+        account.Role = "operator";
+
+        var response = await _context.Client.PostAsJsonAsync(Url, account);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -168,11 +197,8 @@ public class AccountsApiTests : IDisposable
     [Fact]
     public async Task Delete_AccountWithUser_Returns409()
     {
-        var user = await UserAcces.GetById(_context.UserId);
-        Assert.NotNull(user);
-
         var response = await _context.Client.DeleteAsync(
-            $"{Url}/{user.AccountId}");
+            $"{Url}/{_context.AccountId}");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(

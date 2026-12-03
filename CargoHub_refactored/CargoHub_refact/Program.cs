@@ -1,8 +1,16 @@
 using Project.Middleware;
+using Project.Migrations;
 using Microsoft.OpenApi.Models;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    AccountPermissionsMigration.Run();
+    ApiKeyEndpointPermissionsMigration.Run();
+    SwaggerAccountPermissionsMigration.Run();
+}
 
 builder.Services.AddControllers();
 

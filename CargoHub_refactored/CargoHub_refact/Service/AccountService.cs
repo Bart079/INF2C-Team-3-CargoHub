@@ -3,11 +3,25 @@ using Project.DataAccess;
 
 public class AccountService : IAccountService
 {
+    private static readonly HashSet<string> AllowedRoles =
+        new(StringComparer.Ordinal)
+        {
+            "root",
+            "admin",
+            "user",
+            "manager"
+        };
+
     private static void ValidateAccount(AccountModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Role);
+        if (!AllowedRoles.Contains(model.Role))
+            throw new ArgumentException(
+                "Role must be root, admin, user, or manager.",
+                nameof(model.Role));
+
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Naam);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Email);
 
