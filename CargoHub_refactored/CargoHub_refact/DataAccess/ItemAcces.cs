@@ -26,14 +26,17 @@ public static class ItemAcces
                 supplier_sku AS Supplier_SKU,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item
-            ORDER BY item_id;
+            FROM Item;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
         return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemModel?> GetById(long id)
@@ -239,13 +242,17 @@ public static class ItemAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE supplier_id = @id
-            ORDER BY item_id;";
+            WHERE supplier_id = @id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination, new { id });
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 }

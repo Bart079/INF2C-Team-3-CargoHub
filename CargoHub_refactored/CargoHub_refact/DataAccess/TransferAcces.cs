@@ -56,14 +56,17 @@ public static class TransferAcces
                 transfer_status AS Transfer_Status,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Transfer
-            ORDER BY transfer_id;";
+            FROM Transfer;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<TransferModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<TransferModel?> GetById(int id)
@@ -155,14 +158,17 @@ public static class TransferAcces
                 item_id AS Item_ID,
                 amount AS Amount
             FROM Transfer_item
-            WHERE transfer_id = @id
-            ORDER BY transfer_item_id;";
+            WHERE transfer_id = @id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<TransferItemModel>(
-            connection, sql, pagination, new { id });
+            connection,
+            sql,
+            pagination,
+            new { id },
+            idColumn: "ID");
     }
 
     public static async Task<TransferModel?> GetById(

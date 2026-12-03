@@ -64,14 +64,17 @@ public static class WarehouseAcces
                 contact_email AS Contact_Email,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Warehouse
-            ORDER BY warehouse_id;";
+            FROM Warehouse;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
         return await PaginationHelper.GetPagedAsync<WarehouseModel>(
-            connection, sql, pagination);
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<WarehouseModel?> GetById(int id)

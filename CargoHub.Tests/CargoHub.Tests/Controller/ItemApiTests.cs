@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dapper;
+using Project.DataAccess;
 
 public class ItemApiTests : IDisposable
 {
@@ -118,26 +120,44 @@ public class ItemApiTests : IDisposable
         var otherItem = await _context.Database.CreateItem();
         var location = await _context.Database.CreateLocation();
 
+        var inventories = new List<InventoryModel>();
         for (var index = 0; index < 3; index++)
-            await _context.Database.CreateInventory(item, location);
-        await _context.Database.CreateInventory(otherItem, location);
+            inventories.Add(await _context.Database.CreateInventory(item, location));
+        var otherInventory =
+            await _context.Database.CreateInventory(otherItem, location);
+
+        using (var connection = DatabaseConnection.CreateConnection())
+        {
+            await connection.OpenAsync();
+            await connection.ExecuteAsync(
+                "UPDATE Inventory SET updated_at = @updatedAt WHERE inventory_id = @id",
+                new[]
+                {
+                    new { id = inventories[0].ID, updatedAt = "2025-01-01 00:00:00" },
+                    new { id = inventories[1].ID, updatedAt = "2025-01-02 00:00:00" },
+                    new { id = inventories[2].ID, updatedAt = "2025-01-03 00:00:00" },
+                    new { id = otherInventory.ID, updatedAt = "2025-01-03 00:00:00" }
+                });
+        }
 
         var firstResponse = await _context.Client.GetAsync(
-            $"{Url}/{item.ID}/inventory?page=1&size=2");
+            $"{Url}/{item.ID}/inventory?page=1&size=1&from=2025-01-02&to=2025-01-03&sort=desc");
         var firstPage =
             await firstResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
 
         var secondResponse = await _context.Client.GetAsync(
-            $"{Url}/{item.ID}/inventory?page=2&size=2");
+            $"{Url}/{item.ID}/inventory?page=2&size=1&from=2025-01-02&to=2025-01-03&sort=desc");
         var secondPage =
             await secondResponse.Content.ReadFromJsonAsync<List<InventoryModel>>();
 
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
-        Assert.Equal(2, firstPage?.Count);
+        Assert.Single(firstPage!);
         Assert.Single(secondPage!);
         Assert.All(firstPage!, inventory => Assert.Equal(item.ID, inventory.Item_ID));
         Assert.All(secondPage!, inventory => Assert.Equal(item.ID, inventory.Item_ID));
+        Assert.Equal(inventories[2].ID, Assert.Single(firstPage!).ID);
+        Assert.Equal(inventories[1].ID, Assert.Single(secondPage!).ID);
         Assert.Empty(firstPage!.Select(inventory => inventory.ID)
             .Intersect(secondPage!.Select(inventory => inventory.ID)));
     }

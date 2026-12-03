@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dapper;
+using Project.DataAccess;
 
 public class InventoryApiTests : IDisposable
 {
@@ -64,6 +66,61 @@ public class InventoryApiTests : IDisposable
         Assert.Equal(7, sizeOnly?.Count);
         Assert.Empty(firstPage!.Select(inventory => inventory.ID)
             .Intersect(secondPage!.Select(inventory => inventory.ID)));
+    }
+
+    [Fact]
+    public async Task GetAll_FiltersSortsAndPagesByUpdatedAt()
+    {
+        var item = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+        var inventories = new List<InventoryModel>();
+        for (var index = 0; index < 4; index++)
+            inventories.Add(await _context.Database.CreateInventory(item, location));
+
+        using (var connection = DatabaseConnection.CreateConnection())
+        {
+            await connection.OpenAsync();
+            await connection.ExecuteAsync(
+                "UPDATE Inventory SET updated_at = @updatedAt WHERE inventory_id = @id",
+                new[]
+                {
+                    new { id = inventories[0].ID, updatedAt = "2025-01-01 23:59:59" },
+                    new { id = inventories[1].ID, updatedAt = "2025-06-15 12:00:00" },
+                    new { id = inventories[2].ID, updatedAt = "2025-12-31 23:59:59" },
+                    new { id = inventories[3].ID, updatedAt = "2026-01-01 00:00:00" }
+                });
+        }
+
+        async Task<List<InventoryModel>> GetPage(string query)
+        {
+            var response = await _context.Client.GetAsync($"{Url}{query}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<List<InventoryModel>>())!;
+        }
+
+        var fromOnly = await GetPage("?from=2025-01-01");
+        var toOnly = await GetPage("?to=2025-12-31");
+        var inclusiveRange = await GetPage(
+            "?from=2025-01-01&to=2025-12-31");
+        var ascending = await GetPage("?sort=asc");
+        var descending = await GetPage("?sort=desc");
+        var filteredPage = await GetPage(
+            "?page=2&size=1&from=2025-01-01&to=2025-12-31&sort=desc");
+
+        Assert.Equal(4, fromOnly.Count);
+        Assert.Equal(3, toOnly.Count);
+        Assert.Equal(3, inclusiveRange.Count);
+        Assert.Equal(inventories.Select(inventory => inventory.ID),
+            ascending.Select(inventory => inventory.ID));
+        Assert.Equal(inventories.AsEnumerable().Reverse().Select(inventory => inventory.ID),
+            descending.Select(inventory => inventory.ID));
+        Assert.Equal(inventories[1].ID, Assert.Single(filteredPage).ID);
+
+        var invalidSort = await _context.Client.GetAsync($"{Url}?sort=random");
+        var invalidRange = await _context.Client.GetAsync(
+            $"{Url}?from=2025-12-31&to=2025-01-01");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRange.StatusCode);
     }
 
     [Fact]
