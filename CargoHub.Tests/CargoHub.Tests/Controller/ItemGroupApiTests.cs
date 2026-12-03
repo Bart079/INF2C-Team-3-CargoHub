@@ -13,7 +13,7 @@ public class ItemGroupApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(
-            await response.Content.ReadFromJsonAsync<List<ItemGroupModel>>());
+            await response.Content.ReadFromJsonAsync<PaginationResponse<ItemGroupModel>>());
     }
 
     [Fact]
@@ -101,9 +101,11 @@ public class ItemGroupApiTests : IDisposable
             $"{Url}/{item.Item_Group_ID}/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var items = await response.Content.ReadFromJsonAsync<List<ItemModel>>();
-        Assert.NotNull(items);
-        Assert.Contains(items, result => result.ID == item.ID);
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<ItemModel>>();
+        Assert.NotNull(result);
+        var items = result.Items;
+        Assert.Contains(items, matchingItem => matchingItem.ID == item.ID);
     }
 
     [Fact]

@@ -14,9 +14,10 @@ public class OrdersApiTests : IDisposable
         var response = await _context.Client.GetAsync(Url);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var orders = await response.Content.ReadFromJsonAsync<List<OrderModel>>();
+        var orders =
+            await response.Content.ReadFromJsonAsync<PaginationResponse<OrderModel>>();
         Assert.NotNull(orders);
-        Assert.Contains(orders, result => result.ID == order.ID);
+        Assert.Contains(orders.Items, result => result.ID == order.ID);
     }
 
     [Fact]
@@ -109,8 +110,10 @@ public class OrdersApiTests : IDisposable
             $"{Url}/{order.ID}/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(
-            await response.Content.ReadFromJsonAsync<List<OrderItemModel>>());
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<OrderItemModel>>();
+        Assert.NotNull(result);
+        Assert.NotNull(result.Items);
     }
 
     [Fact]

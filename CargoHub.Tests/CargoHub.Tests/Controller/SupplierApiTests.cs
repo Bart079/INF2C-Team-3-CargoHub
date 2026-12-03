@@ -15,9 +15,9 @@ public class SupplierApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var suppliers =
-            await response.Content.ReadFromJsonAsync<List<SupplierModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<SupplierModel>>();
         Assert.NotNull(suppliers);
-        Assert.Contains(suppliers, result => result.ID == supplier.ID);
+        Assert.Contains(suppliers.Items, result => result.ID == supplier.ID);
     }
 
     [Fact]
@@ -115,9 +115,10 @@ public class SupplierApiTests : IDisposable
             $"{Url}/{supplier.ID}/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var items = await response.Content.ReadFromJsonAsync<List<ItemModel>>();
-        Assert.NotNull(items);
-        Assert.Contains(items, result => result.ID == item.ID);
+        var result = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<ItemModel>>();
+        Assert.NotNull(result);
+        Assert.Contains(result.Items, matchingItem => matchingItem.ID == item.ID);
     }
 
     [Fact]

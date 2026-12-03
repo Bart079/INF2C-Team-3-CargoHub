@@ -92,7 +92,7 @@ public class OrderServiceTests
     {
         var result = await _service.GetItemsAsync(-1);
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public class ItemGroupAccesTests : IDisposable
 
         var itemTypes = await Item_groupAcces.GetAll();
 
-        Assert.Single(itemTypes);
+        Assert.Single(itemTypes.Items);
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public class ItemGroupAccesTests : IDisposable
     {
         var itemTypes = await Item_groupAcces.GetAll();
 
-        Assert.Empty(itemTypes);
+        Assert.Empty(itemTypes.Items);
     }
 
     [Fact]
@@ -129,7 +129,8 @@ public class ItemGroupAccesTests : IDisposable
     {
         var itemGroup = await _database.CreateItem();
 
-        var items = (await Item_groupAcces.GetItems((int)itemGroup.Item_Group_ID)).ToList();
+        var items = (await Item_groupAcces.GetItems(
+            (int)itemGroup.Item_Group_ID)).Items.ToList();
 
         Assert.Single(items);
         Assert.Equal(itemGroup.ID, items[0].ID);

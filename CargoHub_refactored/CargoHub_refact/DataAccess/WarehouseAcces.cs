@@ -47,7 +47,7 @@ public static class WarehouseAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -64,14 +64,17 @@ public static class WarehouseAcces
                 contact_email AS Contact_Email,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Warehouse
-            ORDER BY warehouse_id;";
+            FROM Warehouse;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<WarehouseModel>(
-            connection, sql, pagination);
+        return await PaginationHelper.GetPageAsync<WarehouseModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<WarehouseModel?> GetById(int id)

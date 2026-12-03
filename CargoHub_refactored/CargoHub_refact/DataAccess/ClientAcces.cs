@@ -47,7 +47,7 @@ public static class ClientAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<ClientModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ClientModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -63,16 +63,17 @@ public static class ClientAcces
                 contact_email AS Contact_Email,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Client
-            ORDER BY client_id";
+            FROM Client";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<ClientModel>(
+        return await PaginationHelper.GetPageAsync<ClientModel>(
             connection,
             sql,
-            pagination
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID"
         );
     }
     public static async Task<ClientModel?> GetById(int id)

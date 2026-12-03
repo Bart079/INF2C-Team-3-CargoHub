@@ -72,7 +72,11 @@ public async Task GetAll_ReturnsInventory()
     //Act
     var inventories = await InventoryAcces.GetAll();
     //Assert
-    Assert.Single(inventories); // controleert of er 1 ding terug komt
+    Assert.Single(inventories.Items); // controleert of er 1 ding terug komt
+    Assert.Equal(1, inventories.Page);
+    Assert.Equal(1, inventories.Size);
+    Assert.Equal(1, inventories.TotalItems);
+    Assert.Equal(1, inventories.TotalPages);
 }
 
 [Fact]
@@ -81,7 +85,11 @@ public async Task GetAll_noinventory_retursEmptyCollection()
     //Act
     var inventories = await InventoryAcces.GetAll();
     //Assert
-    Assert.Empty(inventories); // controleert of er geen dingen terug komen
+    Assert.Empty(inventories.Items); // controleert of er geen dingen terug komen
+    Assert.Equal(1, inventories.Page);
+    Assert.Equal(0, inventories.Size);
+    Assert.Equal(0, inventories.TotalItems);
+    Assert.Equal(0, inventories.TotalPages);
 }
 
 [Fact]

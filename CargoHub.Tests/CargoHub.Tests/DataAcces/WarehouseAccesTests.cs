@@ -85,7 +85,7 @@ public class WarehouseAccesTests : IDisposable
 
         var warehouses = await WarehouseAcces.GetAll();
 
-        Assert.Single(warehouses);
+        Assert.Single(warehouses.Items);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class WarehouseAccesTests : IDisposable
         }
 
         var locations = (await LocationAcces.GetWarehousesLocations(
-            warehouse.ID)).ToList();
+            warehouse.ID)).Items.ToList();
 
         Assert.Single(locations);
     }

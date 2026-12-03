@@ -4,7 +4,7 @@ public static class Item_groupAcces
 {
     private static string _Table = "Item_group";
 
-    public static async Task<IEnumerable<ItemGroupModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ItemGroupModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -13,14 +13,17 @@ public static class Item_groupAcces
                 description AS Description,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item_group
-            ORDER BY item_group_id;
+            FROM Item_group;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<ItemGroupModel>(
-            connection, sql, pagination);
+        return await PaginationHelper.GetPageAsync<ItemGroupModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemGroupModel?> GetById(int id)
@@ -86,7 +89,7 @@ public static class Item_groupAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<ItemModel>> GetItems(
+    public static async Task<PaginationResponse<ItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -110,14 +113,18 @@ public static class Item_groupAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE item_group_id = @id
-            ORDER BY item_id;
+            WHERE item_group_id = @id;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination, new { id });
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static bool ValidateById(long id)

@@ -4,7 +4,7 @@ public static class ItemAcces
 {
     private static string _Table = "Item";
 
-    public static async Task<IEnumerable<ItemModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<ItemModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -26,14 +26,17 @@ public static class ItemAcces
                 supplier_sku AS Supplier_SKU,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Item
-            ORDER BY item_id;
+            FROM Item;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination);
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemModel?> GetById(long id)
@@ -215,7 +218,7 @@ public static class ItemAcces
     }
 
     // supplier
-    public static async Task<IEnumerable<ItemModel>> GetSupplierItemsById(
+    public static async Task<PaginationResponse<ItemModel>> GetSupplierItemsById(
         int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
@@ -239,13 +242,17 @@ public static class ItemAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Item
-            WHERE supplier_id = @id
-            ORDER BY item_id;";
+            WHERE supplier_id = @id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<ItemModel>(
-            connection, sql, pagination, new { id });
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 }

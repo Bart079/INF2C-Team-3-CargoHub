@@ -64,7 +64,7 @@ public static class InventoryAcces
         return await connection.QuerySingleAsync<InventoryTotalsModel>(sql, new { itemId });
     }
 
-    public static async Task<IEnumerable<InventoryModel>> GetByItemId(
+    public static async Task<PaginationResponse<InventoryModel>> GetByItemId(
         long itemId, PaginationQuery? pagination = null)
     {
         const string sql = """
@@ -79,14 +79,18 @@ public static class InventoryAcces
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Inventory
-            WHERE item_id = @itemId
-            ORDER BY inventory_id;
+            WHERE item_id = @itemId;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await PaginationHelper.GetPagedAsync<InventoryModel>(
-            connection, sql, pagination, new { itemId });
+        return await PaginationHelper.GetPageAsync<InventoryModel>(
+            connection,
+            sql,
+            pagination,
+            new { itemId },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<IEnumerable<InventoryModel>> GetByItemIds(
@@ -199,7 +203,7 @@ public static class InventoryAcces
             sql, new { itemId, locationId, quantity }, transaction);
     }
 
-    public static async Task<IEnumerable<InventoryModel>> GetAll(PaginationQuery? pagination = null)
+    public static async Task<PaginationResponse<InventoryModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -212,16 +216,17 @@ public static class InventoryAcces
                 quantity_allocated AS Quantity_Allocated,
                 created_at AS Created_At,
                 updated_at AS Updated_At
-            FROM Inventory
-            ORDER BY inventory_id";
+            FROM Inventory";
         
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPagedAsync<InventoryModel>(
+        return await PaginationHelper.GetPageAsync<InventoryModel>(
             connection,
             sql,
-            pagination
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID"
         );
     }
     public static async Task<InventoryModel?> GetById(int id)
