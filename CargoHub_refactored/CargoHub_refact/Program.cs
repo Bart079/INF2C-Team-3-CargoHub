@@ -1,8 +1,16 @@
 using Project.Middleware;
+using Project.Migrations;
 using Microsoft.OpenApi.Models;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    AccountPermissionsMigration.Run();
+    ApiKeyEndpointPermissionsMigration.Run();
+    SwaggerAccountPermissionsMigration.Run();
+}
 
 builder.Services.AddControllers();
 
@@ -42,6 +50,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();

@@ -19,6 +19,7 @@ public sealed class AccessTestDatabase : IDisposable
 
     public void CreateSchema()
     {
+        AccountAcces.CreateTable(Path);
         ClientAcces.CreateTable(Path);
         SupplierAcces.CreateTable(Path);
         WarehouseAcces.CreateTable(Path);
@@ -36,6 +37,17 @@ public sealed class AccessTestDatabase : IDisposable
         Transfer_itemAcces.CreateTable(Path);
         ShipmentAcces.CreateTable(Path);
         Shipment_itemAcces.CreateTable(Path);
+    }
+
+    public Task<AccountModel> CreateAccount()
+    {
+        AccountAcces.CreateTable(Path);
+        return AccountAcces.Create(new AccountModel
+        {
+            Role = "user",
+            Naam = "Test Account",
+            Email = $"account-{Guid.NewGuid():N}@example.com"
+        }, Path);
     }
 
     public async Task<ItemModel> CreateItem()
