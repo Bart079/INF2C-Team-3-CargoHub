@@ -1,0 +1,204 @@
+name: Discord Pull Request Notification
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for linked issues and labels
+        if: github.event.action == 'opened'
+        run: sleep 120
+
+      - name: Fetch pull request and send Discord notification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          DISCORD_MENTIONS: "@everyone"
+          MENTION_TYPE: "everyone"
+        run: |
+          set -euo pipefail
+
+          PR=$(gh pr view "$PR_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json number,title,body,url,author,labels,reviewDecision,reviewRequests,closingIssuesReferences,baseRefName,headRefName,additions,deletions,changedFiles,state,isDraft,milestone)
+
+          if [ "$(echo "$PR" | jq -r '.state')" != "OPEN" ]; then
+            echo "Pull request is no longer open."
+            exit 0
+          fi
+
+          case "$EVENT_ACTION" in
+            opened)
+              HEADER="New Pull Request"
+              COLOR=10646519
+              ;;
+            synchronize)
+              HEADER="Pull Request Updated"
+              COLOR=3447003
+              ;;
+            *)
+              HEADER="Test Notification"
+              COLOR=8421504
+              ;;
+          esac
+
+          echo "$PR" | jq \
+            --arg header "$HEADER" \
+            --argjson color "$COLOR" \
+            --arg mentions "$DISCORD_MENTIONS" \
+            --arg mentionType "$MENTION_TYPE" \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '
+            def fallback($value):
+              if . == null or . == "" then $value else . end;
+
+            def limit($length):
+              if length > $length
+              then .[0:($length - 3)] + "..."
+              else .
+              end;
+
+            {
+              content: $mentions,
+
+              allowed_mentions: {
+                parse: [$mentionType]
+              },
+
+              embeds: [{
+                author: {
+                  name: $header
+                },
+
+                title: (
+                  "#" + (.number | tostring) + " - " + .title
+                  | limit(250)
+                ),
+
+                url: .url,
+
+                description: (
+                  .body
+                  | fallback("No description provided.")
+                  | limit(2500)
+                ),
+
+                color: $color,
+
+                fields: [
+                  {
+                    name: "Author",
+                    value: (.author.login | fallback("Unknown")),
+                    inline: true
+                  },
+                  {
+                    name: "Review status",
+                    value: (
+                      if .isDraft then
+                        "⚪ Draft"
+                      elif .reviewDecision == "APPROVED" then
+                        "🟢 Approved"
+                      elif .reviewDecision == "CHANGES_REQUESTED" then
+                        "🔴 Changes requested"
+                      elif .reviewDecision == "REVIEW_REQUIRED" then
+                        "🟡 Review required"
+                      else
+                        "⚪ No review decision"
+                      end
+                    ),
+                    inline: true
+                  },
+                  {
+                    name: "Target branch",
+                    value: (.baseRefName | limit(200)),
+                    inline: true
+                  },
+                  {
+                    name: "Source branch",
+                    value: (.headRefName | limit(200)),
+                    inline: true
+                  },
+                  {
+                    name: "Changes",
+                    value: (
+                      "+" + (.additions | tostring) +
+                      " / -" + (.deletions | tostring) +
+                      "\n" + (.changedFiles | tostring) + " files"
+                    ),
+                    inline: true
+                  },
+                  {
+                    name: "Milestone",
+                    value: (
+                      .milestone.title
+                      | fallback("No milestone")
+                      | limit(200)
+                    ),
+                    inline: true
+                  },
+                  {
+                    name: "Requested reviewers",
+                    value: (
+                      [.reviewRequests[]? |
+                        (.login // .name // .slug // "Unknown")
+                      ]
+                      | join(", ")
+                      | fallback("None assigned")
+                      | limit(400)
+                    ),
+                    inline: false
+                  },
+                  {
+                    name: "Labels",
+                    value: (
+                      [.labels[].name]
+                      | join(" • ")
+                      | fallback("No labels")
+                      | limit(400)
+                    ),
+                    inline: false
+                  },
+                  {
+                    name: "Linked issues",
+                    value: (
+                      [.closingIssuesReferences[] |
+                        "[#" + (.number | tostring) + "](" + .url + ")"
+                      ]
+                      | join("\n")
+                      | fallback("No linked issues")
+                      | limit(600)
+                    ),
+                    inline: false
+                  }
+                ],
+
+                footer: {
+                  text: $repo
+                },
+
+                timestamp: $timestamp
+              }]
+            }' > discord-payload.json
+
+          curl --fail-with-body --silent --show-error \
+            -H "Content-Type: application/json" \
+            --data-binary @discord-payload.json \
+            "$WEBHOOK_URL"

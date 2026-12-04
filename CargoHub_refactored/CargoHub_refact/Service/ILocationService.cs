@@ -1,6 +1,6 @@
 public interface ILocationService
 {
-    Task<IEnumerable<LocationModel>> GetAllAsync();
+    Task<PaginationResponse<LocationModel>> GetAllAsync(PaginationQuery? pagination = null);
     Task<LocationModel?> GetByIdAsync(int id);
     Task<LocationModel> CreateAsync(LocationModel model);
     Task<bool> UpdateAsync(int id, LocationModel model);

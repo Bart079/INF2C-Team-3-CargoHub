@@ -32,9 +32,9 @@ public class ItemService : IItemService
             throw new ArgumentException("Supplier ID is not valid / existing.", nameof(model.Supplier_ID));
     }
 
-    public async Task<IEnumerable<ItemModel>> GetAllAsync()
+    public async Task<PaginationResponse<ItemModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await ItemAcces.GetAll();
+        return await ItemAcces.GetAll(pagination);
     }
 
     public async Task<ItemModel?> GetByIdAsync(long id)
@@ -67,12 +67,12 @@ public class ItemService : IItemService
         return await ItemAcces.Delete(id);
     }
 
-    public async Task<IEnumerable<InventoryModel>?> GetInventoryAsync(long id)
+    public async Task<PaginationResponse<InventoryModel>> GetInventoryAsync(long id, PaginationQuery? pagination = null)
     {
         if (id <= 0) //misschien bij ongeldige id null
-        return Enumerable.Empty<InventoryModel>(); //geeft een lege lijst
+        return PaginationResponse<InventoryModel>.Empty(pagination); //geeft een lege lijst
         
-        return await InventoryAcces.GetByItemId(id);
+        return await InventoryAcces.GetByItemId(id, pagination);
     }
     public async Task<InventoryTotalsModel?> GetInventoryTotalsAsync(long id)
     {

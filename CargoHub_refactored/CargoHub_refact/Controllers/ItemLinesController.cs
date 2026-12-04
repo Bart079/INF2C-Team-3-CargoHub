@@ -14,9 +14,9 @@ public class ItemLinesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PaginationQuery pagination)
     {
-        var result = await _itemLineService.GetAllAsync();
+        var result = await _itemLineService.GetAllAsync(pagination);
         return Ok(result);
     }
 
@@ -58,13 +58,13 @@ public class ItemLinesController : ControllerBase
     }
 
     [HttpGet("{id:int}/items")]
-    public async Task<IActionResult> GetItems(int id)
+    public async Task<IActionResult> GetItems(int id, [FromQuery] PaginationQuery pagination)
     {
         var parent = await _itemLineService.GetByIdAsync(id);
         if (parent == null)
             return NotFound();
 
-        var result = await _itemLineService.GetItemsAsync(id);
+        var result = await _itemLineService.GetItemsAsync(id, pagination);
         return Ok(result);
     }
 }

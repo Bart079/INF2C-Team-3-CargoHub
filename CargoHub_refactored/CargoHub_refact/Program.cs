@@ -1,19 +1,28 @@
 using Project.Middleware;
+using Project.Migrations;
 using Microsoft.OpenApi.Models;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    AccountPermissionsMigration.Run();
+    ApiKeyEndpointPermissionsMigration.Run();
+    SwaggerAccountPermissionsMigration.Run();
+}
 
 builder.Services.AddControllers();
 
 // Centrale exception handling
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddHealthChecks();
 
 builder.Services.Configure<ExceptionHandlerOptions>(options =>
     options.AllowStatusCode404Response = true);
 
-// Swagger
+// Swagger  
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
@@ -41,6 +50,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();
@@ -71,6 +81,9 @@ app.UseSwaggerUI();
 
 app.UseMiddleware<APIKeyMiddleware>(); // moet voor mapcontrollers eerst checken dan api endpoints beschikbaarmaken
 app.MapControllers();
+
+// Health endpoint
+app.MapHealthChecks("/api/v2/health");
 
 app.Run();
 

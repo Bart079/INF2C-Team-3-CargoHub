@@ -35,29 +35,62 @@ public class UserAccesTests : IDisposable
     [Fact]
 public async Task Create_ValidAppName_ReturnsApiKey()
 {   //arrange user tabel
+    AccountAcces.CreateTable(_database.Path);
     UserAcces.CreateTable(_database.Path);
+    var account = await _database.CreateAccount();
         //action maakt een apikey
-    var apiKey = await UserAcces.Create("TestApp", _database.Path);
+    var apiKey = await UserAcces.Create("TestApp", account.AccountId, _database.Path);
         //assert of apikey wordt teruggegeven & 64 tekens lang (32bytes x 2hexadecimalen)
     Assert.False(string.IsNullOrWhiteSpace(apiKey));
     Assert.Equal(64, apiKey.Length);
+    var userId = await UserAcces.GetUserId(apiKey, _database.Path);
+    var user = await UserAcces.GetById(userId!.Value, _database.Path);
+    Assert.Equal(account.AccountId, user!.AccountId);
+}
+
+[Fact]
+public async Task GetAccountId_ValidApiKey_ReturnsRelatedAccountId()
+{
+    AccountAcces.CreateTable(_database.Path);
+    UserAcces.CreateTable(_database.Path);
+    var account = await _database.CreateAccount();
+    var apiKey = await UserAcces.Create(
+        "TestApp", account.AccountId, _database.Path);
+
+    var accountId = await UserAcces.GetAccountId(apiKey, _database.Path);
+
+    Assert.Equal(account.AccountId, accountId);
 }
 
 [Fact]
 public async Task Create_EmptyAppName_ThrowsArgumentException()
 {   //arrange tabel
+    AccountAcces.CreateTable(_database.Path);
     UserAcces.CreateTable(_database.Path);
+    var account = await _database.CreateAccount();
     //action en assert zonder apikey
     await Assert.ThrowsAsync<ArgumentException>(
-        () => UserAcces.Create("", _database.Path));
+        () => UserAcces.Create("", account.AccountId, _database.Path));
+}
+
+[Fact]
+public async Task Create_UnknownAccountId_ThrowsForeignKeyConstraint()
+{
+    AccountAcces.CreateTable(_database.Path);
+    UserAcces.CreateTable(_database.Path);
+
+    await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+        () => UserAcces.Create("TestApp", 999, _database.Path));
 }
 
 [Fact]
 public async Task IsValid_ExistingApiKey_ReturnsTrue()
 {
+    AccountAcces.CreateTable(_database.Path);
     UserAcces.CreateTable(_database.Path);
+    var account = await _database.CreateAccount();
 
-    var apiKey = await UserAcces.Create("TestApp", _database.Path);
+    var apiKey = await UserAcces.Create("TestApp", account.AccountId, _database.Path);
 
     var result = await UserAcces.IsValid(apiKey, _database.Path);
 
@@ -98,9 +131,11 @@ public async Task IsValid_ExistingApiKey_ReturnsTrue()
     [Fact]
     public async Task Create_StoresHashedApiKey()
     {   //arrange
+        AccountAcces.CreateTable(_database.Path);
         UserAcces.CreateTable(_database.Path);
 
-        var apiKey = await UserAcces.Create("TestApp", _database.Path);
+        var account = await _database.CreateAccount();
+        var apiKey = await UserAcces.Create("TestApp", account.AccountId, _database.Path);
     //action verbinding en apikeyhash ophalen
         using var connection = DatabaseConnection.CreateConnection(_database.Path);
         await connection.OpenAsync();

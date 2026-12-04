@@ -7,6 +7,7 @@ public sealed class ApiTestContext : IDisposable
     public AccessTestDatabase Database { get; } = new();
     public WebApplicationFactory<Program> _factory { get; }
     public HttpClient Client { get; }
+    public int AccountId { get; }
     public int UserId { get; }
 
     public ApiTestContext(bool grantAllPermissions = true)
@@ -15,6 +16,9 @@ public sealed class ApiTestContext : IDisposable
         ApiTestKey.Register("CargoHub API tests")
             .GetAwaiter()
             .GetResult();
+        AccountId = UserAcces.GetAccountId(ApiTestKey.ApiKey)
+            .GetAwaiter()
+            .GetResult()!.Value;
         UserId = UserAcces.GetUserId(ApiTestKey.ApiKey)
             .GetAwaiter()
             .GetResult()!.Value;
@@ -23,7 +27,7 @@ public sealed class ApiTestContext : IDisposable
         {
             var resources = new[]
             {
-                "clients", "inventories", "item_groups", "item_lines",
+                "accounts", "clients", "inventories", "item_groups", "item_lines",
                 "items", "item_types", "locations", "orders", "shipments",
                 "suppliers", "transfers", "warehouses"
             };

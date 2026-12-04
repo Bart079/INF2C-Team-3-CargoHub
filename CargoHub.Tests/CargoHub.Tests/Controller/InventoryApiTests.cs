@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dapper;
+using Project.DataAccess;
 
 public class InventoryApiTests : IDisposable
 {
@@ -15,9 +17,149 @@ public class InventoryApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var inventories =
-            await response.Content.ReadFromJsonAsync<List<InventoryModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
         Assert.NotNull(inventories);
-        Assert.Single(inventories);
+        Assert.Single(inventories.Items);
+    }
+
+    [Fact]
+    public async Task GetAll_PaginationParametersReturnExpectedPages()
+    {
+        var item = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+        for (var index = 0; index < 25; index++)
+            await _context.Database.CreateInventory(item, location);
+
+        var allResponse = await _context.Client.GetAsync(Url);
+        var allInventories =
+            await allResponse.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+
+        var firstResponse = await _context.Client.GetAsync(
+            $"{Url}?page=1&size=20");
+        var firstPage =
+            await firstResponse.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+
+        var secondResponse = await _context.Client.GetAsync(
+            $"{Url}?page=2&size=20");
+        var secondPage =
+            await secondResponse.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+
+        var pageOnlyResponse = await _context.Client.GetAsync(
+            $"{Url}?page=2");
+        var pageOnly =
+            await pageOnlyResponse.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+
+        var sizeOnlyResponse = await _context.Client.GetAsync(
+            $"{Url}?size=20");
+        var sizeOnly =
+            await sizeOnlyResponse.Content.ReadFromJsonAsync<PaginationResponse<InventoryModel>>();
+
+        Assert.Equal(HttpStatusCode.OK, allResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, pageOnlyResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, sizeOnlyResponse.StatusCode);
+        Assert.NotNull(allInventories);
+        Assert.NotNull(firstPage);
+        Assert.NotNull(secondPage);
+        Assert.NotNull(pageOnly);
+        Assert.NotNull(sizeOnly);
+        Assert.Equal(25, allInventories.Items.Count());
+        Assert.Equal(20, firstPage.Items.Count());
+        Assert.Equal(5, secondPage.Items.Count());
+        Assert.Equal(5, pageOnly.Items.Count());
+        Assert.Equal(20, sizeOnly.Items.Count());
+
+        Assert.Equal(1, allInventories.Page);
+        Assert.Equal(25, allInventories.Size);
+        Assert.Equal(25, allInventories.TotalItems);
+        Assert.Equal(1, allInventories.TotalPages);
+        Assert.Equal(1, firstPage.Page);
+        Assert.Equal(2, secondPage.Page);
+        Assert.Equal(20, firstPage.Size);
+        Assert.Equal(20, secondPage.Size);
+        Assert.Equal(25, firstPage.TotalItems);
+        Assert.Equal(25, secondPage.TotalItems);
+        Assert.Equal(2, firstPage.TotalPages);
+        Assert.Equal(2, secondPage.TotalPages);
+        Assert.Equal(2, pageOnly.Page);
+        Assert.Equal(20, pageOnly.Size);
+        Assert.Equal(25, pageOnly.TotalItems);
+        Assert.Equal(2, pageOnly.TotalPages);
+        Assert.Equal(1, sizeOnly.Page);
+        Assert.Equal(20, sizeOnly.Size);
+        Assert.Equal(25, sizeOnly.TotalItems);
+        Assert.Equal(2, sizeOnly.TotalPages);
+
+        Assert.Empty(firstPage.Items.Select(inventory => inventory.ID)
+            .Intersect(secondPage.Items.Select(inventory => inventory.ID)));
+    }
+
+    [Fact]
+    public async Task GetAll_FiltersSortsAndPagesByUpdatedAt()
+    {
+        var item = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+        var inventories = new List<InventoryModel>();
+        for (var index = 0; index < 4; index++)
+            inventories.Add(await _context.Database.CreateInventory(item, location));
+
+        using (var connection = DatabaseConnection.CreateConnection())
+        {
+            await connection.OpenAsync();
+            await connection.ExecuteAsync(
+                "UPDATE Inventory SET updated_at = @updatedAt WHERE inventory_id = @id",
+                new[]
+                {
+                    new { id = inventories[0].ID, updatedAt = "2025-01-01 23:59:59" },
+                    new { id = inventories[1].ID, updatedAt = "2025-06-15 12:00:00" },
+                    new { id = inventories[2].ID, updatedAt = "2025-12-31 23:59:59" },
+                    new { id = inventories[3].ID, updatedAt = "2026-01-01 00:00:00" }
+                });
+        }
+
+        async Task<PaginationResponse<InventoryModel>> GetPage(string query)
+        {
+            var response = await _context.Client.GetAsync($"{Url}{query}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content
+                .ReadFromJsonAsync<PaginationResponse<InventoryModel>>())!;
+        }
+
+        var fromOnly = await GetPage("?from=2025-01-01");
+        var toOnly = await GetPage("?to=2025-12-31");
+        var inclusiveRange = await GetPage(
+            "?from=2025-01-01&to=2025-12-31");
+        var ascending = await GetPage("?sort=asc");
+        var descending = await GetPage("?sort=desc");
+        var filteredPage = await GetPage(
+            "?page=1&size=20&from=2025-01-01&to=2025-12-31&sort=desc");
+
+        Assert.Equal(4, fromOnly.Items.Count());
+        Assert.Equal(3, toOnly.Items.Count());
+        Assert.Equal(3, inclusiveRange.Items.Count());
+        Assert.Equal(inventories.Select(inventory => inventory.ID),
+            ascending.Items.Select(inventory => inventory.ID));
+        Assert.Equal(inventories.AsEnumerable().Reverse().Select(inventory => inventory.ID),
+            descending.Items.Select(inventory => inventory.ID));
+        Assert.Equal(3, filteredPage.Items.Count());
+        Assert.Equal(3, filteredPage.TotalItems);
+        Assert.Equal(1, filteredPage.TotalPages);
+
+        Assert.Equal(
+            new[]
+            {
+                inventories[2].ID,
+                inventories[1].ID,
+                inventories[0].ID
+            },
+            filteredPage.Items.Select(inventory => inventory.ID));
+
+        var invalidSort = await _context.Client.GetAsync($"{Url}?sort=random");
+        var invalidRange = await _context.Client.GetAsync(
+            $"{Url}?from=2025-12-31&to=2025-01-01");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRange.StatusCode);
     }
 
     [Fact]
