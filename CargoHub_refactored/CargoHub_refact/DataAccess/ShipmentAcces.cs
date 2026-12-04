@@ -14,6 +14,7 @@ public static class ShipmentAcces
                 shipment_date DATETIME NOT NULL,
                 shipment_type TEXT NOT NULL,
                 shipment_status TEXT NOT NULL,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 carrier_name TEXT NOT NULL,
                 shipping_method TEXT NOT NULL,
                 payment_type TEXT NOT NULL,
@@ -55,6 +56,7 @@ public static class ShipmentAcces
                 shipment_date AS Shipment_Date,
                 shipment_type AS Shipment_Type,
                 shipment_status AS Shipment_Status,
+                status_updated_at AS Status_Updated_At,
                 carrier_name AS Carrier_Name,
                 shipping_method AS Shipping_Method,
                 payment_type AS Payment_Type,
@@ -83,6 +85,7 @@ public static class ShipmentAcces
                 shipment_date AS Shipment_Date,
                 shipment_type AS Shipment_Type,
                 shipment_status AS Shipment_Status,
+                status_updated_at AS Status_Updated_At,
                 carrier_name AS Carrier_Name,
                 shipping_method AS Shipping_Method,
                 payment_type AS Payment_Type,
@@ -102,12 +105,12 @@ public static class ShipmentAcces
         const string sql = @"
             INSERT INTO Shipment (
                 order_id, reference, shipment_date, shipment_type,
-                shipment_status, carrier_name, shipping_method, payment_type,
+                shipment_status, status_updated_at, carrier_name, shipping_method, payment_type,
                 created_at, updated_at
             )
             VALUES (
                 @Order_ID, @Reference, @Shipment_Date, @Shipment_Type,
-                @Shipment_Status, @Carrier_Name, @Shipping_Method, @Payment_Type,
+                @Shipment_Status, CURRENT_TIMESTAMP, @Carrier_Name, @Shipping_Method, @Payment_Type,
                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             );
 
@@ -131,11 +134,16 @@ public static class ShipmentAcces
                 reference = @Reference,
                 shipment_date = @Shipment_Date,
                 shipment_type = @Shipment_Type,
-                shipment_status = @Shipment_Status,
+                shipment_status = @Shipment_Status,       
                 carrier_name = @Carrier_Name,
                 shipping_method = @Shipping_Method,
                 payment_type = @Payment_Type,
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = CURRENT_TIMESTAMP,
+                status_updated_at = CASE
+                    WHEN shipment_status <> @Shipment_Status
+                    THEN CURRENT_TIMESTAMP
+                    ELSE status_updated_at
+                END
             WHERE shipment_id = @shipmentId;";
 
         using var connection = DatabaseConnection.CreateConnection();

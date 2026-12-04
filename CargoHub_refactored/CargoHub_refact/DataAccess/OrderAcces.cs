@@ -15,6 +15,7 @@ public static class OrderAcces
                 reference AS Reference,
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
                 shipping_notes AS Shipping_Notes,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
@@ -45,6 +46,7 @@ public static class OrderAcces
                 reference AS Reference,
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
                 shipping_notes AS Shipping_Notes,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
@@ -67,12 +69,12 @@ public static class OrderAcces
         const string sql = """
             INSERT INTO "Order" (
                 client_id, request_date, reference, customer_po_number,
-                order_status, shipping_notes, warehouse_id,
+                order_status,status_updated_at, shipping_notes, warehouse_id,
                 ship_to_client_id, bill_to_client_id, created_at, updated_at
             )
             VALUES (
                 @Client_ID, @Request_Date, @Reference, @Customer_PO_Number,
-                @Order_Status, @Shipping_Notes, @Warehouse_ID,
+                @Order_Status, CURRENT_TIMESTAMP, @Shipping_Notes, @Warehouse_ID,
                 @Ship_To_Client_ID, @Bill_To_Client_ID,
                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             );
@@ -102,6 +104,11 @@ public static class OrderAcces
                 ship_to_client_id = @Ship_To_Client_ID,
                 bill_to_client_id = @Bill_To_Client_ID,
                 updated_at = CURRENT_TIMESTAMP
+                status_updated_at = CASE
+                    WHEN shipment_status <> @Shipment_Status
+                    THEN CURRENT_TIMESTAMP
+                    ELSE status_updated_at
+                END
             WHERE order_id = @id;
             """;
 
@@ -203,6 +210,7 @@ public static class OrderAcces
                 reference TEXT NOT NULL,
                 customer_po_number TEXT NOT NULL,
                 order_status TEXT NOT NULL,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 shipping_notes TEXT ,
                 warehouse_id INTEGER NOT NULL REFERENCES Warehouse(warehouse_id),
                 ship_to_client_id INTEGER NOT NULL REFERENCES Client(client_id),

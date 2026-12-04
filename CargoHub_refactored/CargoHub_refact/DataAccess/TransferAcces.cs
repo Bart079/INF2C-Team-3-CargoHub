@@ -16,6 +16,7 @@ public static class TransferAcces
                 from_location_id INTEGER NOT NULL REFERENCES Location(location_id),
                 to_location_id INTEGER NOT NULL REFERENCES Location(location_id),
                 transfer_status TEXT NOT NULL,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );";
@@ -54,6 +55,7 @@ public static class TransferAcces
                 from_location_id AS From_Location_ID,
                 to_location_id AS To_Location_ID,
                 transfer_status AS Transfer_Status,
+                status_updated_at AS Status_Updated_At,
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Transfer;";
@@ -78,6 +80,7 @@ public static class TransferAcces
                 from_location_id AS From_Location_ID,
                 to_location_id AS To_Location_ID,
                 transfer_status AS Transfer_Status,
+                status_updated_at AS Status_Updated_At,
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Transfer
@@ -95,7 +98,7 @@ public static class TransferAcces
         const string sql = @"
             INSERT INTO Transfer (
                 reference, from_location_id, to_location_id,
-                transfer_status, created_at, updated_at
+                transfer_status, status_updated_at, created_at, updated_at
             )
             VALUES (
                 @Reference, @From_Location_ID, @To_Location_ID,
@@ -122,7 +125,12 @@ public static class TransferAcces
                 from_location_id = @From_Location_ID,
                 to_location_id = @To_Location_ID,
                 transfer_status = @Transfer_Status,
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = CURRENT_TIMESTAMP,
+                status_updated_at = CASE
+                WHEN transfer_status <> @Transfer_Status
+                THEN CURRENT_TIMESTAMP
+                ELSE status_updated_at
+            END
             WHERE transfer_id = @id;";
 
         using var connection = DatabaseConnection.CreateConnection();
@@ -183,6 +191,7 @@ public static class TransferAcces
                 from_location_id AS From_Location_ID,
                 to_location_id AS To_Location_ID,
                 transfer_status AS Transfer_Status,
+                status_updated_at AS Status_Updated_At,
                 created_at AS Created_At,
                 updated_at AS Updated_At
             FROM Transfer
@@ -200,7 +209,8 @@ public static class TransferAcces
         const string sql = @"
             UPDATE Transfer
             SET transfer_status = 'processed',
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = CURRENT_TIMESTAMP,
+                status_updated_at = CURRENT_TIMESTAMP
             WHERE transfer_id = @id
                 AND lower(transfer_status) = 'scheduled';";
 
