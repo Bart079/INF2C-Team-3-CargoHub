@@ -52,8 +52,9 @@ public class APIKeyMiddleware
         var endpoint = context.GetEndpoint();
         var requiredPermission =
             endpoint?.Metadata.GetMetadata<RequirePermissionAttribute>();
+        var requiredRole = endpoint?.Metadata.GetMetadata<RequireAccountRoleAttribute>();
         var controllerAction = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        if (controllerAction is not null || requiredPermission is not null)
+        if (controllerAction is not null || requiredPermission is not null || requiredRole is not null)
         {
             var action = GetAction(context.Request.Method);
 
@@ -77,6 +78,17 @@ public class APIKeyMiddleware
                     StatusCodes.Status403Forbidden,
                     "Forbidden",
                     "Geen toestemming voor dit endpoint");
+
+                return;
+            }
+            if (requiredRole is not null &&
+                !await UserAcces.HasAccountRole(userId.Value, requiredRole.Role))
+            {
+                await WriteProblemAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "Geen toestemming voor deze accountrol");
 
                 return;
             }

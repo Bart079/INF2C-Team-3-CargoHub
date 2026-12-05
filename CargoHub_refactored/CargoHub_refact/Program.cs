@@ -64,7 +64,7 @@ builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 // Performance logging service
-builder.Services.AddSingleton<IPerformanceLogService>(provider =>
+builder.Services.AddSingleton<PerformanceLogService>(provider =>
 {
     // Haal de configuratie en omgeving op
     var configuration =
@@ -84,6 +84,12 @@ builder.Services.AddSingleton<IPerformanceLogService>(provider =>
 
     return new PerformanceLogService(path);
 });
+// Lezen en schrijven gebruiken dezelfde service en dezelfde lock.
+builder.Services.AddSingleton<IPerformanceLogService>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddSingleton<IPerformanceLogReader>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddScoped<IPerformanceMetricsService, PerformanceMetricsService>();
 
 builder.Services
     .AddOptions<PerformanceOptions>()
