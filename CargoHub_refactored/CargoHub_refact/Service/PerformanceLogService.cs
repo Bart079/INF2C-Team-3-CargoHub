@@ -1,8 +1,7 @@
 using System.Text.Json;
 using System.Globalization;
 
-public class PerformanceLogService :
-    IPerformanceLogService, IDisposable
+public class PerformanceLogService : IPerformanceLogService
 {
     private readonly string _logDirectory;
     // Semaphore voorkomt dat meerdere threads tegelijk proberen te schrijven naar het logbestand, wat kan leiden tot corruptie
@@ -42,10 +41,5 @@ public class PerformanceLogService :
         {
             _lock.Release();
         }
-    }
-
-    public void Dispose()
-    {
-        _lock.Dispose();
     }
 }

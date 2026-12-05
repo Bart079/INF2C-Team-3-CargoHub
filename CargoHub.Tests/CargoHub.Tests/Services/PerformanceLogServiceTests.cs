@@ -162,7 +162,7 @@ public class PerformanceLogServiceTests : IDisposable
     {
         await _service.LogAsync(CreateEntry());
 
-        using var restartedService =
+        var restartedService =
             new PerformanceLogService(_logDirectory);
 
         await restartedService.LogAsync(CreateEntry());
@@ -177,8 +177,6 @@ public class PerformanceLogServiceTests : IDisposable
 
     public void Dispose()
     {
-        _service.Dispose();
-
         if (Directory.Exists(_logDirectory))
         {
             Directory.Delete(_logDirectory, recursive: true);
