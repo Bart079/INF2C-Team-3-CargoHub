@@ -85,6 +85,15 @@ builder.Services.AddSingleton<IPerformanceLogService>(provider =>
     return new PerformanceLogService(path);
 });
 
+builder.Services
+    .AddOptions<PerformanceOptions>()
+    .Bind(builder.Configuration.GetSection("Performance"))
+    .Validate(
+        options => double.IsFinite(options.ThresholdMs)
+            && options.ThresholdMs > 0,
+        "Performance threshold must be greater than zero.")
+    .ValidateOnStart();
+
 var app = builder.Build();
 // Performance logging middleware
 app.UseMiddleware<PerformanceMiddleware>();
