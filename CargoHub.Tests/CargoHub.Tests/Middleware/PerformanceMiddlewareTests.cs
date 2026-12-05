@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Project.Middleware;
 
 public class PerformanceMiddlewareTests
@@ -21,7 +22,9 @@ public class PerformanceMiddlewareTests
                 return Task.CompletedTask;
             },
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
 
         await middleware.InvokeAsync(context);
 
@@ -55,7 +58,9 @@ public class PerformanceMiddlewareTests
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(50),
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
 
         await middleware.InvokeAsync(context);
         await responseFeature.CompleteAsync();
@@ -133,7 +138,9 @@ public class PerformanceMiddlewareTests
         return new PerformanceMiddleware(
             _ => Task.CompletedTask,
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
     }
 
     private static DefaultHttpContext CreateContext(
@@ -149,6 +156,12 @@ public class PerformanceMiddlewareTests
         context.Request.Path = "/api/v2/items";
 
         return context;
+    }
+
+    private sealed class FakePerformanceNotificationService
+        : IPerformanceNotificationService
+    {
+        public void Enqueue(PerformanceLogEntry entry) { }
     }
 
     private sealed class FakePerformanceLogService

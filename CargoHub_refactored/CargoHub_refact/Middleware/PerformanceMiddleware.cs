@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Options;
 
 namespace Project.Middleware;
 
@@ -7,15 +8,21 @@ public class PerformanceMiddleware
     private readonly RequestDelegate _next;
     private readonly IPerformanceLogService _performanceLogService;
     private readonly ILogger<PerformanceMiddleware> _logger;
+    private readonly IPerformanceNotificationService _notificationService;
+    private readonly PerformanceOptions _options;
 
     public PerformanceMiddleware(
         RequestDelegate next,
         IPerformanceLogService performanceLogService,
-        ILogger<PerformanceMiddleware> logger)
+        ILogger<PerformanceMiddleware> logger,
+        IPerformanceNotificationService notificationService,
+        IOptions<PerformanceOptions> options)
     {
         _next = next;
         _performanceLogService = performanceLogService;
         _logger = logger;
+        _notificationService = notificationService;
+        _options = options.Value;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -44,6 +51,16 @@ public class PerformanceMiddleware
                 _logger.LogError(
                     exception,
                     "Failed to write performance log");
+            }
+
+            if (entry.DurationMs > _options.ThresholdMs)
+            {
+                _logger.LogWarning(
+                    "Performance threshold exceeded. Endpoint: {Endpoint}, " +
+                    "Duration: {DurationMs} ms, Threshold: {ThresholdMs} ms",
+                    entry.Endpoint, entry.DurationMs, _options.ThresholdMs);
+
+                _notificationService.Enqueue(entry);
             }
         });
 
