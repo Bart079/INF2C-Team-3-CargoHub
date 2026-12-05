@@ -21,6 +21,7 @@ public class PerformanceMiddlewareTests
                 return Task.CompletedTask;
             },
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance);
 
         await middleware.InvokeAsync(context);
@@ -55,6 +56,7 @@ public class PerformanceMiddlewareTests
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(50),
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance);
 
         await middleware.InvokeAsync(context);
@@ -126,6 +128,29 @@ public class PerformanceMiddlewareTests
         Assert.Null(exception);
     }
 
+    [Fact]
+    public async Task InvokeAsync_LogsAccountAndRoleForRequest()
+    {
+        var context = CreateContext(out var responseFeature);
+        context.Items[ApiRequestIdentity.AccountIdKey] = 42;
+        context.Items[ApiRequestIdentity.RoleKey] = "admin";
+        var accessLogService = new TestAccessLogService();
+        var middleware = new PerformanceMiddleware(
+            _ => Task.CompletedTask,
+            new FakePerformanceLogService(),
+            accessLogService,
+            NullLogger<PerformanceMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+        await responseFeature.CompleteAsync();
+
+        var entry = Assert.Single(accessLogService.Entries);
+        Assert.Equal("/api/v2/items", entry.Endpoint);
+        Assert.Equal(42, entry.Account);
+        Assert.Equal("admin", entry.Role);
+        Assert.NotEqual(default(DateTimeOffset), entry.Timestamp);
+    }
+
     // Maakt een Nep enivironment voor de middleware met een neppe PerformanceLogService
     private static PerformanceMiddleware CreateMiddleware(
         IPerformanceLogService service)
@@ -133,6 +158,7 @@ public class PerformanceMiddlewareTests
         return new PerformanceMiddleware(
             _ => Task.CompletedTask,
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance);
     }
 
@@ -170,6 +196,23 @@ public class PerformanceMiddlewareTests
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class TestAccessLogService : IAccessLogService
+    {
+        public List<AccessLogEntry> Entries { get; } = new();
+
+        public Task LogAsync(AccessLogEntry entry)
+        {
+            Entries.Add(entry);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(
+            DateTimeOffset from,
+            DateTimeOffset to) =>
+            Task.FromResult<IReadOnlyList<AccessLogEntry>>(
+                Array.Empty<AccessLogEntry>());
     }
 
     private sealed class TestResponseFeature

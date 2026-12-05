@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Project.DataAccess;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Project.Middleware;
@@ -12,7 +11,9 @@ public class APIKeyMiddleware
     {
         _next = next;
     }
-    public async Task InvokeAsync(HttpContext context)// bevat info over volledige httpaanvraag
+    public async Task InvokeAsync(
+        HttpContext context,
+        IApiKeyService apiKeyService)
     {
 
          // Health endpoint mag zonder API-key worden aangeroepen
@@ -36,9 +37,9 @@ public class APIKeyMiddleware
             return;
         }
 
-        var userId = await UserAcces.GetUserId(apikey);
-        
-        if (userId is null)
+        var identity = await apiKeyService.GetIdentityAsync(apikey);
+
+        if (identity is null)
         {
             await WriteProblemAsync(
                 context,
@@ -47,6 +48,16 @@ public class APIKeyMiddleware
                 "Ongeldige API key");
 
             return;
+        }
+
+        if (identity.AccountId is int authenticatedAccountId)
+        {
+            context.Items[ApiRequestIdentity.AccountIdKey] =
+                authenticatedAccountId;
+            if (identity.Role is not null)
+            {
+                context.Items[ApiRequestIdentity.RoleKey] = identity.Role;
+            }
         }
 
         var endpoint = context.GetEndpoint();
@@ -68,8 +79,10 @@ public class APIKeyMiddleware
                 return;
             }
 
-            var hasPermission = await UserEndpointPermissionAcces.HasPermission(
-                userId.Value, requiredPermission.Resource, action);
+            var hasPermission = await apiKeyService.HasPermissionAsync(
+                identity.UserId,
+                requiredPermission.Resource,
+                action);
             if (!hasPermission)
             {
                 await WriteProblemAsync(
