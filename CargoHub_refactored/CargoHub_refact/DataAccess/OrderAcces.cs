@@ -35,6 +35,33 @@ public static class OrderAcces
             idColumn: "ID");
     }
 
+    public static async Task<IEnumerable<OrderModel>> GetAllWithoutPaginationQuery()
+    {
+        const string sql = """
+            SELECT
+                order_id AS ID,
+                client_id AS Client_ID,
+                order_date AS Order_Date,
+                request_date AS Request_Date,
+                reference AS Reference,
+                customer_po_number AS Customer_PO_Number,
+                order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
+                shipping_notes AS Shipping_Notes,
+                warehouse_id AS Warehouse_ID,
+                ship_to_client_id AS Ship_To_Client_ID,
+                bill_to_client_id AS Bill_To_Client_ID,
+                created_at AS Created_At,
+                updated_at AS Updated_At
+            FROM "Order";
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await connection.QueryAsync<OrderModel>(sql);
+    }
+
     public static async Task<OrderModel?> GetById(int id)
     {
         const string sql = """
@@ -103,9 +130,9 @@ public static class OrderAcces
                 warehouse_id = @Warehouse_ID,
                 ship_to_client_id = @Ship_To_Client_ID,
                 bill_to_client_id = @Bill_To_Client_ID,
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = CURRENT_TIMESTAMP,
                 status_updated_at = CASE
-                    WHEN shipment_status <> @Shipment_Status
+                    WHEN order_status <> @Order_Status
                     THEN CURRENT_TIMESTAMP
                     ELSE status_updated_at
                 END
@@ -257,6 +284,7 @@ public static class OrderAcces
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
                 shipping_notes AS Shipping_Notes,
+                status_updated_at AS Status_Updated_At,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
                 bill_to_client_id AS Bill_To_Client_ID,

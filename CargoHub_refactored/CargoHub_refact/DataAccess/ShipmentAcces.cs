@@ -75,6 +75,30 @@ public static class ShipmentAcces
             idColumn: "ID");
     }
 
+public static async Task<IEnumerable<ShipmentModel>> GetAllWithoutPaginationQuery()
+{
+            const string sql = @"
+            SELECT
+                shipment_id AS ID,
+                order_id AS Order_ID,
+                reference AS Reference,
+                shipment_date AS Shipment_Date,
+                shipment_type AS Shipment_Type,
+                shipment_status AS Shipment_Status,
+                status_updated_at AS Status_Updated_At,
+                carrier_name AS Carrier_Name,
+                shipping_method AS Shipping_Method,
+                payment_type AS Payment_Type,
+                created_at AS Created_At,
+                updated_at AS Updated_At
+            FROM Shipment;";
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await connection.QueryAsync<ShipmentModel>(sql);
+    }
+
     public static async Task<ShipmentModel?> GetById(int id)
     {
         const string sql = @"

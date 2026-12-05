@@ -71,6 +71,26 @@ public static class TransferAcces
             idColumn: "ID");
     }
 
+    public static async Task<IEnumerable<TransferModel>> GetAllWithoutPaginationQuery()
+    {
+        const string sql = @"
+            SELECT
+                transfer_id AS ID,
+                reference AS Reference,
+                from_location_id AS From_Location_ID,
+                to_location_id AS To_Location_ID,
+                transfer_status AS Transfer_Status,
+                status_updated_at AS Status_Updated_At,
+                created_at AS Created_At,
+                updated_at AS Updated_At
+            FROM Transfer;";
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await connection.QueryAsync<TransferModel>(sql);
+    }
+
     public static async Task<TransferModel?> GetById(int id)
     {
         const string sql = @"
@@ -102,7 +122,7 @@ public static class TransferAcces
             )
             VALUES (
                 @Reference, @From_Location_ID, @To_Location_ID,
-                @Transfer_Status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                @Transfer_Status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             );
 
             SELECT last_insert_rowid();";

@@ -17,13 +17,15 @@ public class NotificationService : INotificationService
         return await NotificationAcces.GetAll();
     }
 
-    public async Task<NotificationModel?> GetByIdAsync(long id)
+    public async Task<NotificationModel?> GetByIdAsync(int id)
     {
         return await NotificationAcces.GetById(id);
     }
 
+
     public async Task<NotificationModel> CreateAsync(NotificationModel model)
     {
+        ValidateNotification(model);
         //check of er niet eerder een notification is aangemaakt voor dezelfde itemtype en item
         if (await NotificationAcces.Exists(model.ItemType, model.Item_ID))
             throw new InvalidOperationException("A notification for this item already exists.");

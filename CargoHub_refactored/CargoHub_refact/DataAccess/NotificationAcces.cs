@@ -123,6 +123,7 @@ public static class NotificationAcces
             Is_Resolved = notificationDto.Is_Resolved
         };
     }
+
     public static async Task<NotificationModel> Create(NotificationModel notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
@@ -153,5 +154,80 @@ public static class NotificationAcces
         });
         return await GetById(id)
             ?? throw new InvalidOperationException("Created notification could not be retrieved.");
+    }
+    public static async Task<bool> Exists(NotificationItemType itemType, int itemId, string itemStatus)
+    {
+        const string sql = """
+            SELECT EXISTS(
+                SELECT 1 FROM Notification
+                WHERE itemtype = @itemType 
+                AND item_id = @itemId
+                AND is_resolved = 0
+                AND item_status = @itemStatus
+            )
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await connection.QueryFirstOrDefaultAsync<bool>(sql, new { itemType, itemId, itemStatus });
+    }
+
+    public static async Task Resolve(NotificationItemType itemType,int itemId)
+    {
+        const string sql = """
+            UPDATE Notification
+            SET is_resolved = 1
+            WHERE itemtype = @itemType 
+            AND item_id = @itemId
+            AND is_resolved = 0;
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+        await connection.ExecuteAsync(sql, new { itemType, itemId });
+    }
+
+    public static async Task<NotificationModel?> GetActiveNotification(NotificationItemType itemType, int itemId)
+    {
+        const string sql = """
+            SELECT
+                notification_id AS ID,
+                itemtype AS ItemType,
+                item_id AS Item_ID,
+                detected_at AS Detected_At,
+                blockage_duration AS Blockage_Duration,
+                item_status AS Item_Status,
+                is_sent AS Is_Sent,
+                is_resolved AS Is_Resolved
+            FROM Notification
+            WHERE item_id = @itemid
+            AND itemtype = @itemType
+            AND is_resolved = 0;
+            """;
+
+    using var connection = DatabaseConnection.CreateConnection();
+    await connection.OpenAsync();
+    var notificationDto = await connection.QueryFirstOrDefaultAsync<NotificationDto>(sql, new { itemType = itemType.ToString(), itemId });
+    if (notificationDto == null)
+    return null;
+
+    if (!Enum.TryParse<NotificationItemType>(notificationDto.ItemType, out var parseditemtype))
+        {
+            throw new InvalidOperationException(
+                $"Invalid notification item type: {notificationDto.ItemType}");
+        }
+
+        return new NotificationModel
+        {
+            ID = notificationDto.ID,
+            ItemType = parseditemtype,
+            Item_ID = notificationDto.Item_ID,
+            Detected_At = notificationDto.Detected_At,
+            Blockage_Duration = notificationDto.Blockage_Duration,
+            Item_Status = notificationDto.Item_Status,
+            Is_Sent = notificationDto.Is_Sent,
+            Is_Resolved = notificationDto.Is_Resolved
+        };
     }
 }
