@@ -6,4 +6,9 @@ public class PerformanceOptions
     public double ThresholdMs { get; set; } = 300;
 
     public string? DiscordWebhookUrl { get; set; }
+
+    public bool IsThresholdExceeded(double durationMs)
+    {
+        return durationMs > ThresholdMs;
+    }
 }

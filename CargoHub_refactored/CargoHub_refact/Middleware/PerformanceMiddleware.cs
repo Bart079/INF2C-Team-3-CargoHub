@@ -53,7 +53,7 @@ public class PerformanceMiddleware
                     "Failed to write performance log");
             }
 
-            if (entry.DurationMs > _options.ThresholdMs)
+            if (_options.IsThresholdExceeded(entry.DurationMs))
             {
                 _logger.LogWarning(
                     "Performance threshold exceeded. Endpoint: {Endpoint}, " +
