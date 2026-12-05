@@ -63,23 +63,33 @@ builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
+builder.Services.AddSingleton<IPerformanceLogService>(_ =>
+{
+    string directory =
+        builder.Configuration["Performance:LogDirectory"]
+        ?? "Logs/Performance";
+
+    string path = Path.GetFullPath(
+        directory,
+        builder.Environment.ContentRootPath);
+
+    return new PerformanceLogService(path);
+});
 
 var app = builder.Build();
+// Performance logging middleware
+app.UseMiddleware<PerformanceMiddleware>();
 
 // Centrale exception handler
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRouting();
-/*if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-} */
 
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseMiddleware<APIKeyMiddleware>(); // moet voor mapcontrollers eerst checken dan api endpoints beschikbaarmaken
+
 app.MapControllers();
 
 // Health endpoint
