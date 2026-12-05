@@ -63,15 +63,24 @@ builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
-builder.Services.AddSingleton<IPerformanceLogService>(_ =>
+// Performance logging service
+builder.Services.AddSingleton<IPerformanceLogService>(provider =>
 {
+    // Haal de configuratie en omgeving op
+    var configuration =
+        provider.GetRequiredService<IConfiguration>();
+
+    // Haal de logdirectory op uit de configuratie of gebruik een standaardwaarde
+    var environment =
+        provider.GetRequiredService<IWebHostEnvironment>();
+
     string directory =
-        builder.Configuration["Performance:LogDirectory"]
+        configuration["Performance:LogDirectory"]
         ?? "Logs/Performance";
 
     string path = Path.GetFullPath(
         directory,
-        builder.Environment.ContentRootPath);
+        environment.ContentRootPath);
 
     return new PerformanceLogService(path);
 });

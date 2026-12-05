@@ -156,6 +156,25 @@ public class PerformanceLogServiceTests : IDisposable
         }
     }
 
+    // Test of de service correct wordt afgesloten en de lock wordt vrijgegeven
+    [Fact]
+    public async Task LogAsync_ServiceRestart_PreservesExistingLogs()
+    {
+        await _service.LogAsync(CreateEntry());
+
+        using var restartedService =
+            new PerformanceLogService(_logDirectory);
+
+        await restartedService.LogAsync(CreateEntry());
+
+        string path = Path.Combine(
+            _logDirectory, "perf-05-12-2026.log");
+
+        string[] lines = await File.ReadAllLinesAsync(path);
+
+        Assert.Equal(2, lines.Length);
+    }
+
     public void Dispose()
     {
         _service.Dispose();
