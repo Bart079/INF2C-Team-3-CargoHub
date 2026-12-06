@@ -16,3 +16,6 @@
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Performance logs
+/Logs/
