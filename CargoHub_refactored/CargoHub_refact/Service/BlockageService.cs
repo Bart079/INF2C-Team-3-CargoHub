@@ -13,6 +13,13 @@ public class BlockageService : IBlockageService
         //blokkades controleren SHIPMENTS
         foreach (var shipment in shipments)
         {
+            var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Shipment, shipment.ID);
+            if (activeNotification != null &&
+                activeNotification.Item_Status != shipment.Shipment_Status)
+            {
+                await NotificationAcces.Resolve(
+                    NotificationItemType.Shipment, shipment.ID);
+            }
             var TimeSinceLastUpdate = DateTime.UtcNow - shipment.Status_Updated_At;
             if (TimeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
             {
@@ -30,11 +37,17 @@ public class BlockageService : IBlockageService
                     await NotificationAcces.Create(notification);
                 }
             }
-            //check if blokkade nieuw is
         }
         //blokkades controleren ORDERS
         foreach (var order in orders)
         {
+            var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Order, order.ID);
+            if (activeNotification != null &&
+                activeNotification.Item_Status != order.Order_Status)
+            {
+                await NotificationAcces.Resolve(
+                    NotificationItemType.Order, order.ID);
+            }
             var TimeSinceLastUpdate = DateTime.UtcNow - order.Status_Updated_At;
             if (TimeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
             {
@@ -52,20 +65,16 @@ public class BlockageService : IBlockageService
                     await NotificationAcces.Create(notification);
                 }
             }
-            //check if blokkade nieuw is
         }
 
         //blokkades controleren TRANSFERS
         foreach (var transfer in transfers)
         {
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Transfer, transfer.ID);
-            if (activeNotification != null && activeNotification.Item_Status == transfer.Transfer_Status)
+            if (activeNotification != null && activeNotification.Item_Status != transfer.Transfer_Status)
             {
-                var compare = activeNotification.Item_Status == transfer.Transfer_Status;
-                if (!compare)
-                {
-                    await NotificationAcces.Resolve(NotificationItemType.Transfer, transfer.ID);
-                }
+                await NotificationAcces.Resolve(
+                    NotificationItemType.Transfer, transfer.ID);
             }
 
             var TimeSinceLastUpdate = DateTime.UtcNow - transfer.Status_Updated_At;
@@ -85,7 +94,6 @@ public class BlockageService : IBlockageService
                     await NotificationAcces.Create(notification);
                 }
             }
-            //check if blokkade nieuw is
         }
     }
 }

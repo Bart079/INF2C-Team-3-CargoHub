@@ -82,6 +82,52 @@ public static class NotificationAcces
         }
         return notificationModels;
     }
+
+    public static async Task<IEnumerable<NotificationModel>> GetPendingNotifications()
+    {
+        const string sql = """
+            SELECT
+                notification_id AS ID,
+                itemtype AS ItemType,
+                item_id AS Item_ID,
+                detected_at AS Detected_At,
+                blockage_duration AS Blockage_Duration,
+                item_status AS Item_Status,
+                is_sent AS Is_Sent,
+                is_resolved AS Is_Resolved
+            FROM Notification
+            WHERE is_sent = 0
+            AND is_resolved = 0;
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        var notifications = await connection.QueryAsync<NotificationDto>(sql);
+
+        return notifications.Select(notification =>
+        {
+            if (!Enum.TryParse<NotificationItemType>(
+                notification.ItemType, out var itemType))
+            {
+                throw new InvalidOperationException(
+                    $"Invalid notification item type: {notification.ItemType}");
+            }
+
+            return new NotificationModel
+            {
+                ID = notification.ID,
+                ItemType = itemType,
+                Item_ID = notification.Item_ID,
+                Detected_At = notification.Detected_At,
+                Blockage_Duration = notification.Blockage_Duration,
+                Item_Status = notification.Item_Status,
+                Is_Sent = notification.Is_Sent,
+                Is_Resolved = notification.Is_Resolved
+            };
+        });
+    }
+
     public static async Task<NotificationModel?> GetById(int id)
     {
         const string sql = """
@@ -229,5 +275,19 @@ public static class NotificationAcces
             Is_Sent = notificationDto.Is_Sent,
             Is_Resolved = notificationDto.Is_Resolved
         };
+    }
+
+    public static void MarkAsSent(int id)
+    {
+        const string sql = """
+            UPDATE Notification
+            SET is_sent = 1
+            WHERE notification_id = @id;
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        connection.Open();
+
+        connection.Execute(sql, new { id });
     }
 }

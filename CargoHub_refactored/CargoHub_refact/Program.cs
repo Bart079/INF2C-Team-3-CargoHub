@@ -1,7 +1,10 @@
 using Project.Middleware;
 using Project.Migrations;
 using Microsoft.OpenApi.Models;
-
+using Project.Logic.Configuration;
+using Project.Logic.Interfaces;
+using Project.Logic.Services;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +53,12 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services.Configure<SmtpOptions>(
+    builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailService, MailKitEmailService>();
+builder.Services.AddScoped<IBlockageService, BlockageService>();
+builder.Services.AddHostedService<BlockageBackgroundService>();
+builder.Services.AddScoped<NotificationQueueService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();

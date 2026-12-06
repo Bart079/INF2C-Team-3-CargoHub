@@ -27,7 +27,7 @@ public class NotificationService : INotificationService
     {
         ValidateNotification(model);
         //check of er niet eerder een notification is aangemaakt voor dezelfde itemtype en item
-        if (await NotificationAcces.Exists(model.ItemType, model.Item_ID))
+        if (await NotificationAcces.Exists(model.ItemType, model.Item_ID, model.Item_Status))
             throw new InvalidOperationException("A notification for this item already exists.");
 
         return await NotificationAcces.Create(model);
