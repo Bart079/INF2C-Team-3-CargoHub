@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Project.Middleware;
 
 public class PerformanceMiddlewareTests
@@ -21,7 +22,9 @@ public class PerformanceMiddlewareTests
                 return Task.CompletedTask;
             },
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
 
         await middleware.InvokeAsync(context);
 
@@ -55,7 +58,9 @@ public class PerformanceMiddlewareTests
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(50),
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
 
         await middleware.InvokeAsync(context);
         await responseFeature.CompleteAsync();
@@ -126,6 +131,62 @@ public class PerformanceMiddlewareTests
         Assert.Null(exception);
     }
 
+    // Test of een request boven de ingestelde grenswaarde een notificatie oplevert.
+    [Fact]
+    public async Task InvokeAsync_AboveThreshold_EnqueuesNotification()
+    {
+        var context = CreateContext(out var responseFeature);
+        var logs = new FakePerformanceLogService();
+        var notifications = new FakePerformanceNotificationService();
+        var middleware = new PerformanceMiddleware(
+            async _ => await Task.Delay(30), logs,
+            NullLogger<PerformanceMiddleware>.Instance, notifications,
+            Options.Create(new PerformanceOptions { ThresholdMs = 1 }));
+
+        await middleware.InvokeAsync(context);
+        Assert.Empty(notifications.Entries);
+        await responseFeature.CompleteAsync();
+
+        Assert.Same(Assert.Single(logs.Entries), Assert.Single(notifications.Entries));
+    }
+
+    // Test of een request onder de grenswaarde wel wordt gelogd maar geen notificatie geeft.
+    [Fact]
+    public async Task InvokeAsync_BelowThreshold_DoesNotEnqueueNotification()
+    {
+        var context = CreateContext(out var responseFeature);
+        var logs = new FakePerformanceLogService();
+        var notifications = new FakePerformanceNotificationService();
+        var middleware = new PerformanceMiddleware(
+            _ => Task.CompletedTask, logs,
+            NullLogger<PerformanceMiddleware>.Instance, notifications,
+            Options.Create(new PerformanceOptions { ThresholdMs = double.MaxValue }));
+
+        await middleware.InvokeAsync(context);
+        await responseFeature.CompleteAsync();
+
+        Assert.Single(logs.Entries);
+        Assert.Empty(notifications.Entries);
+    }
+
+    // Test of een trage request ook een notificatie oplevert als het loggen mislukt.
+    [Fact]
+    public async Task InvokeAsync_LoggingFails_StillEnqueuesNotification()
+    {
+        var context = CreateContext(out var responseFeature);
+        var logs = new FakePerformanceLogService { ThrowException = true };
+        var notifications = new FakePerformanceNotificationService();
+        var middleware = new PerformanceMiddleware(
+            async _ => await Task.Delay(30), logs,
+            NullLogger<PerformanceMiddleware>.Instance, notifications,
+            Options.Create(new PerformanceOptions { ThresholdMs = 1 }));
+
+        await middleware.InvokeAsync(context);
+        await responseFeature.CompleteAsync();
+
+        Assert.Single(notifications.Entries);
+    }
+
     // Maakt een Nep enivironment voor de middleware met een neppe PerformanceLogService
     private static PerformanceMiddleware CreateMiddleware(
         IPerformanceLogService service)
@@ -133,7 +194,9 @@ public class PerformanceMiddlewareTests
         return new PerformanceMiddleware(
             _ => Task.CompletedTask,
             service,
-            NullLogger<PerformanceMiddleware>.Instance);
+            NullLogger<PerformanceMiddleware>.Instance,
+            new FakePerformanceNotificationService(),
+            Options.Create(new PerformanceOptions()));
     }
 
     private static DefaultHttpContext CreateContext(
@@ -149,6 +212,14 @@ public class PerformanceMiddlewareTests
         context.Request.Path = "/api/v2/items";
 
         return context;
+    }
+
+    private sealed class FakePerformanceNotificationService
+        : IPerformanceNotificationService
+    {
+        public List<PerformanceLogEntry> Entries { get; } = new();
+
+        public void Enqueue(PerformanceLogEntry entry) => Entries.Add(entry);
     }
 
     private sealed class FakePerformanceLogService
