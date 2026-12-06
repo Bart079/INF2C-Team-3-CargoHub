@@ -7,6 +7,7 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:5000
       CARGOHUB_DB_PATH: /app/data/cargohub.db
+      Performance__LogDirectory: /app/data/performance
     volumes:
       - cargohub-data:/app/data
 volumes:
