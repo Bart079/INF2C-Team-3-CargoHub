@@ -1,5 +1,4 @@
 using Project.DataAccess;
-using Project.DataModels;
 
 namespace CargoHub.Tests.DataAcces;
 
@@ -61,6 +60,102 @@ public class NotificationAccesTests
             Is_Sent = false,
             Is_Resolved = false
         };
+    }
+
+    [Fact]
+    public async Task Exists_ReturnsTrueForExistingActiveNotification()
+    {
+        using var database = new TestDatabase();
+        database.Initialize();
+
+        await NotificationAcces.Create(CreateNotification());
+
+        //act
+        var exists = await NotificationAcces.Exists(
+            NotificationItemType.Shipment,
+            1,
+            "Blocked");
+
+        //assert
+        Assert.True(exists);
+    }
+
+    [Fact]
+    public async Task Exists_ReturnsFalseForNonExistingNotification()
+    {
+        using var database = new TestDatabase();
+        database.Initialize();
+
+        //act
+        var exists = await NotificationAcces.Exists(
+            NotificationItemType.Shipment,
+            999,
+            "Blocked");
+
+        //assert
+        Assert.False(exists);
+    }
+
+    [Fact]
+    public async Task Resolve_MarksNotificationAsResolved()
+    {
+        using var database = new TestDatabase();
+        database.Initialize();
+
+        var created = await NotificationAcces.Create(CreateNotification());
+
+        //act
+        await NotificationAcces.Resolve(
+            NotificationItemType.Shipment,
+            created.Item_ID);
+
+        //assert
+        var resolved = await NotificationAcces.GetById(created.ID);
+
+        Assert.NotNull(resolved);
+        Assert.True(resolved.Is_Resolved);
+    }
+
+
+[Fact]
+public async Task GetActiveNotification_ReturnsActiveNotification()
+{
+    using var database = new TestDatabase();
+    database.Initialize();
+
+    var created = await NotificationAcces.Create(CreateNotification());
+
+    //act
+    var active = await NotificationAcces.GetActiveNotification(
+        NotificationItemType.Shipment,
+        created.Item_ID);
+
+    //assert
+    Assert.NotNull(active);
+    Assert.Equal(created.ID, active.ID);
+    Assert.False(active.Is_Resolved);
+}
+
+    [Fact]
+    public async Task GetActiveNotification_ReturnsNullWhenNotificationIsResolved()
+    {
+        using var database = new TestDatabase();
+        database.Initialize();
+
+        var created = await NotificationAcces.Create(CreateNotification());
+
+        // Maak de notificatie opgelost
+        await NotificationAcces.Resolve(
+            NotificationItemType.Shipment,
+            created.Item_ID);
+
+        // Act
+        var active = await NotificationAcces.GetActiveNotification(
+            NotificationItemType.Shipment,
+            created.Item_ID);
+
+        // Assert
+        Assert.Null(active);
     }
 
         private sealed class TestDatabase : IDisposable

@@ -36,6 +36,7 @@ public sealed class AccessTestDatabase : IDisposable
         TransferAcces.CreateTable(Path);
         Transfer_itemAcces.CreateTable(Path);
         ShipmentAcces.CreateTable(Path);
+        NotificationAcces.CreateTable(Path);
         Shipment_itemAcces.CreateTable(Path);
     }
 

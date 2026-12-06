@@ -1,0 +1,479 @@
+using Project.DataAccess;
+using Dapper;
+
+public class BlockageServiceTests : IDisposable
+{
+    private readonly BlockageService _service = new();
+    private readonly AccessTestDatabase _database = new();
+
+    public BlockageServiceTests()
+    {
+        _database.CreateSchema();
+        NotificationAcces.CreateTable(_database.Path);
+    }
+
+    public void Dispose() => _database.Dispose();
+
+    [Fact]
+    public async Task CheckBlockage_ShipmentBlocked_CreatesNotification()
+    {
+    //arrange
+    var shipment = await CreateStoredShipment();
+
+    //act
+    using var connection = DatabaseConnection.CreateConnection();
+    await connection.OpenAsync();
+
+    await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date
+            WHERE shipment_id = @id;
+            """,
+        new
+        {
+            date = DateTime.UtcNow.AddMinutes(-20),
+            id = shipment.ID
+        });
+
+    await _service.CheckBlockagesAsync();
+
+    //assert
+    var notifications = await NotificationAcces.GetAll();
+
+    Assert.Contains(notifications, notification =>
+        notification.ItemType == NotificationItemType.Shipment &&
+        notification.Item_ID == shipment.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockage_ShipmentNotBlockedTooShort_NotCreatingNotification()
+    {
+        //arrange
+        var shipment = await CreateStoredShipment();
+
+        //act
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date
+            WHERE shipment_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-5),
+                id = shipment.ID
+            });
+
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.DoesNotContain(notifications, notification =>
+            notification.ItemType == NotificationItemType.Shipment &&
+            notification.Item_ID == shipment.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockages_ShipmentStatusChanges_ResolvesNotification()
+    {
+        //arrange
+        var shipment = await CreateStoredShipment();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        //shipment langer dan 15 minuten geblokkeerd
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date
+            WHERE shipment_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = shipment.ID
+            });
+
+        //controle maakt een notificatie aan
+        await _service.CheckBlockagesAsync();
+
+        //verander status van de shipment
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET shipment_status = @status,
+                status_updated_at = CURRENT_TIMESTAMP
+            WHERE shipment_id = @id;
+            """,
+            new
+            {
+                status = "Delivered",
+                id = shipment.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.Contains(notifications, notification =>
+            notification.ItemType == NotificationItemType.Shipment &&
+            notification.Item_ID == shipment.ID &&
+            notification.Is_Resolved);
+    }
+
+    [Fact]
+    public async Task CheckBlockages_ShipmentAlreadyHasNotification_NoDuplicates()
+    {
+        //arrange
+        var shipment = await CreateStoredShipment();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date
+            WHERE shipment_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = shipment.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        var shipmentNotifications = notifications.Where(notification =>
+            notification.ItemType == NotificationItemType.Shipment &&
+            notification.Item_ID == shipment.ID &&
+            notification.Item_Status == shipment.Shipment_Status &&
+            !notification.Is_Resolved);
+
+        Assert.Single(shipmentNotifications);
+    }
+
+    private async Task<ShipmentModel> CreateStoredShipment()
+    {
+        var order = await _database.CreateOrder();
+
+        var shipment = new ShipmentModel
+        {
+            Order_ID = order.ID,
+            Reference = $"SHIP-{Guid.NewGuid():N}",
+            Shipment_Date = DateTime.UtcNow,
+            Shipment_Type = "Parcel",
+            Shipment_Status = "Transit",
+            Carrier_Name = "Test Carrier",
+            Shipping_Method = "Standard",
+            Payment_Type = "Manual"
+        };
+
+        return await ShipmentAcces.Create(shipment);
+    }
+
+//----------------------------ORDERS---------------------------------------------
+
+    [Fact]
+    public async Task CheckBlockage_OrderBlocked_CreatesNotification()
+    {
+        //arrange
+        var order = await _database.CreateOrder();
+
+        //act
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE "Order"
+            SET status_updated_at = @date
+            WHERE order_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = order.ID
+            });
+
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.Contains(notifications, notification =>
+            notification.ItemType == NotificationItemType.Order &&
+            notification.Item_ID == order.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockage_OrderNotBlockedTooShort_NotCreatingNotification()
+    {
+        //arrange
+        var order = await _database.CreateOrder();
+
+        //act
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE "Order"
+            SET status_updated_at = @date
+            WHERE order_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-5),
+                id = order.ID
+            });
+
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.DoesNotContain(notifications, notification =>
+            notification.ItemType == NotificationItemType.Order &&
+            notification.Item_ID == order.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockages_OrderStatusChanges_ResolvesNotification()
+    {
+        //arrange
+        var order = await _database.CreateOrder();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        //order langer dan 15 minuten geblokkeerd
+        await connection.ExecuteAsync("""
+            UPDATE "Order"
+            SET status_updated_at = @date
+            WHERE order_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = order.ID
+            });
+
+        //controle maakt een notificatie aan
+        await _service.CheckBlockagesAsync();
+
+        //verander status van de order
+        await connection.ExecuteAsync("""
+            UPDATE "Order"
+            SET order_status = @status,
+                status_updated_at = CURRENT_TIMESTAMP
+            WHERE order_id = @id;
+            """,
+            new
+            {
+                status = "Delivered",
+                id = order.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.Contains(notifications, notification =>
+            notification.ItemType == NotificationItemType.Order &&
+            notification.Item_ID == order.ID &&
+            notification.Is_Resolved);
+    }
+
+    [Fact]
+    public async Task CheckBlockages_OrderAlreadyHasNotification_NoDuplicates()
+    {
+        //arrange
+        var order = await _database.CreateOrder();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE "Order"
+            SET status_updated_at = @date
+            WHERE order_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = order.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        var orderNotifications = notifications.Where(notification =>
+            notification.ItemType == NotificationItemType.Order &&
+            notification.Item_ID == order.ID &&
+            notification.Item_Status == order.Order_Status &&
+            !notification.Is_Resolved);
+
+        Assert.Single(orderNotifications);
+    }
+
+//----------------------------------TRANSFERS----------------------------------------------------------
+    [Fact]
+    public async Task CheckBlockagesAsync_TransferBlocked_CreatesNotification()
+    {
+        //arrange
+        var transfer = await _database.CreateTransfer();
+
+        //act
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Transfer
+            SET status_updated_at = @date
+            WHERE transfer_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = transfer.ID
+            });
+
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.Contains(notifications, notification =>
+            notification.ItemType == NotificationItemType.Transfer &&
+            notification.Item_ID == transfer.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockage_TransferNotBlockedTooShort_NotCreatingNotification()
+    {
+        //arrange
+        var transfer = await _database.CreateTransfer();
+
+        //act
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Transfer
+            SET status_updated_at = @date
+            WHERE transfer_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-5),
+                id = transfer.ID
+            });
+
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.DoesNotContain(notifications, notification =>
+            notification.ItemType == NotificationItemType.Transfer &&
+            notification.Item_ID == transfer.ID);
+    }
+
+    [Fact]
+    public async Task CheckBlockagesAsync_TransferStatusChanges_ResolvesNotification()
+    {
+        //arrange
+        var transfer = await _database.CreateTransfer();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        //transfer langer dan 15 minuten geblokkeerd
+        await connection.ExecuteAsync("""
+            UPDATE Transfer
+            SET status_updated_at = @date
+            WHERE transfer_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = transfer.ID
+            });
+
+        //controle maakt een notificatie aan
+        await _service.CheckBlockagesAsync();
+
+        //verander status van de transfer
+        await connection.ExecuteAsync("""
+            UPDATE Transfer
+            SET transfer_status = @status,
+                status_updated_at = CURRENT_TIMESTAMP
+            WHERE transfer_id = @id;
+            """,
+            new
+            {
+                status = "Delivered",
+                id = transfer.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.Contains(notifications, notification =>
+            notification.ItemType == NotificationItemType.Transfer &&
+            notification.Item_ID == transfer.ID &&
+            notification.Is_Resolved);
+    }
+
+    [Fact]
+    public async Task CheckBlockages_TransferAlreadyHasNotification_NoDuplicates()
+    {
+        //arrange
+        var transfer = await _database.CreateTransfer();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Transfer
+            SET status_updated_at = @date
+            WHERE transfer_id = @id;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20),
+                id = transfer.ID
+            });
+
+        //act
+        await _service.CheckBlockagesAsync();
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        var transferNotifications = notifications.Where(notification =>
+            notification.ItemType == NotificationItemType.Transfer &&
+            notification.Item_ID == transfer.ID &&
+            notification.Item_Status == transfer.Transfer_Status &&
+            !notification.Is_Resolved);
+
+        Assert.Single(transferNotifications);
+    }
+}
