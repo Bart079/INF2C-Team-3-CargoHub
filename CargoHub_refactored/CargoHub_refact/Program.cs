@@ -94,6 +94,28 @@ builder.Services.AddSingleton<IPerformanceLogService>(provider =>
     return new PerformanceLogService(path);
 });
 
+builder.Services
+    .AddOptions<PerformanceOptions>()
+    .Bind(builder.Configuration.GetSection("Performance"))
+    .Validate(
+        options => double.IsFinite(options.ThresholdMs)
+            && options.ThresholdMs > 0,
+        "Performance threshold must be greater than zero.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddHttpClient("PerformanceNotifications", client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(10);
+    })
+    .RemoveAllLoggers();
+
+builder.Services.AddSingleton<PerformanceNotificationService>();
+builder.Services.AddSingleton<IPerformanceNotificationService>(
+    provider => provider.GetRequiredService<PerformanceNotificationService>());
+builder.Services.AddHostedService<PerformanceNotificationService>(
+    provider => provider.GetRequiredService<PerformanceNotificationService>());
+
 var app = builder.Build();
 // Performance logging middleware
 app.UseMiddleware<PerformanceMiddleware>();
