@@ -51,6 +51,7 @@ builder.Services.AddSwaggerGen(options =>
 
 // Services
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();
@@ -90,6 +91,18 @@ builder.Services.AddSingleton<IPerformanceLogService>(provider =>
 builder.Services.AddSingleton<IPerformanceLogReader>(provider =>
     provider.GetRequiredService<PerformanceLogService>());
 builder.Services.AddScoped<IPerformanceMetricsService, PerformanceMetricsService>();
+
+builder.Services.AddSingleton<IAccessLogService>(provider =>
+{
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    string directory =
+        configuration["AccessLog:LogDirectory"]
+        ?? "Logs/Access";
+    string path = Path.GetFullPath(directory, environment.ContentRootPath);
+
+    return new AccessLogService(path);
+});
 
 builder.Services
     .AddOptions<PerformanceOptions>()
