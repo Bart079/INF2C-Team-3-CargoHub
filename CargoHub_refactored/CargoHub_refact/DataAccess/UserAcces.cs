@@ -161,6 +161,23 @@ public static class UserAcces
             sql, new { ApiKeyHash = apiKeyHash });
     }
 
+    // Controleer de rol van het account dat bij deze API-key hoort.
+    public static async Task<bool> HasAccountRole(
+        int userId, string role, string? path = null)
+    {
+        const string sql = @"
+            SELECT EXISTS(
+                SELECT 1 FROM User u
+                JOIN Account a ON a.account_id = u.account_id
+                WHERE u.user_id = @UserId AND a.role = @Role
+            );";
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        return await connection.QuerySingleAsync<bool>(sql,
+            new { UserId = userId, Role = role });
+    }
+
     private static string HashApiKey(string apiKey) =>
         Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));

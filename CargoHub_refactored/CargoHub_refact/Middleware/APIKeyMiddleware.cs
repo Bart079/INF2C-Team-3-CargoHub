@@ -16,7 +16,7 @@ public class APIKeyMiddleware
         IApiKeyService apiKeyService)
     {
 
-         // Health endpoint mag zonder API-key worden aangeroepen
+        // Health endpoint mag zonder API-key worden aangeroepen
         if (context.Request.Path.Equals(
             "/api/v2/health",
             StringComparison.OrdinalIgnoreCase))
@@ -63,8 +63,9 @@ public class APIKeyMiddleware
         var endpoint = context.GetEndpoint();
         var requiredPermission =
             endpoint?.Metadata.GetMetadata<RequirePermissionAttribute>();
+        var requiredRole = endpoint?.Metadata.GetMetadata<RequireAccountRoleAttribute>();
         var controllerAction = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        if (controllerAction is not null || requiredPermission is not null)
+        if (controllerAction is not null || requiredPermission is not null || requiredRole is not null)
         {
             var action = GetAction(context.Request.Method);
 
@@ -90,6 +91,20 @@ public class APIKeyMiddleware
                     StatusCodes.Status403Forbidden,
                     "Forbidden",
                     "Geen toestemming voor dit endpoint");
+
+                return;
+            }
+            if (requiredRole is not null &&
+                !string.Equals(
+                    ApiRequestIdentity.GetRole(context),
+                    requiredRole.Role,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteProblemAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "Geen toestemming voor deze accountrol");
 
                 return;
             }
