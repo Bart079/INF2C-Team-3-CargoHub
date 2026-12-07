@@ -10,5 +10,7 @@ services:
       Performance__LogDirectory: /app/data/performance
     volumes:
       - cargohub-data:/app/data
+      - access-logs:/app/Logs/Access
 volumes:
   cargohub-data:
+  access-logs:
