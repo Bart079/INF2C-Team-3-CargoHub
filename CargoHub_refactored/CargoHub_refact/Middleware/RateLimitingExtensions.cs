@@ -45,7 +45,7 @@ public static class RateLimitingExtensions
                 {
                     Status = StatusCodes.Status429TooManyRequests,
                     Title = "Too Many Requests",
-                    Detail = "De rate limit voor dit endpoint is bereikt.",
+                    Detail = "The request was rejected due to rate limiting. Please try again later.",
                     Instance = context.Request.Path
                 };
 
