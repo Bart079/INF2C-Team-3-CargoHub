@@ -30,9 +30,9 @@ public class ShipmentService : IShipmentService
         }
     }
 
-    public async Task<IEnumerable<ShipmentModel>> GetAllAsync()
+    public async Task<PaginationResponse<ShipmentModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await ShipmentAcces.GetAll();
+        return await ShipmentAcces.GetAll(pagination);
     }
 
     public async Task<ShipmentModel?> GetByIdAsync(int id)
@@ -74,21 +74,21 @@ public class ShipmentService : IShipmentService
     }
 
     // Haalt de order-ID's van een shipment op
-    public async Task<IEnumerable<int>> GetOrdersAsync(int id)
+    public async Task<PaginationResponse<int>> GetOrdersAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-            return Enumerable.Empty<int>();
+            return PaginationResponse<int>.Empty(pagination);
 
-        return await ShipmentAcces.GetOrders(id);
+        return await ShipmentAcces.GetOrders(id, pagination);
     }
 
     // Haalt de items van een shipment op
-    public async Task<IEnumerable<ShipmentItemModel>> GetItemsAsync(int id)
+    public async Task<PaginationResponse<ShipmentItemModel>> GetItemsAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-            return Enumerable.Empty<ShipmentItemModel>();
+            return PaginationResponse<ShipmentItemModel>.Empty(pagination);
 
-        return await Shipment_itemAcces.GetItemsByShipmentId(id);
+        return await Shipment_itemAcces.GetItemsByShipmentId(id, pagination);
     }
 
     public async Task<bool> UpdateOrdersAsync(int id, IEnumerable<int> orderIds)
@@ -146,7 +146,7 @@ public class ShipmentService : IShipmentService
             return false;
 
         var currentItems = await Shipment_itemAcces.GetItemsByShipmentId(id);
-        var currentAmounts = currentItems
+        var currentAmounts = currentItems.Items
             .GroupBy(item => item.Item_ID)
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
         var deltas = currentAmounts.Keys

@@ -92,7 +92,7 @@ public class ItemTypeServiceTests
     {
         var result = await _service.GetItemsAsync(-1);
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
     }
 
     private static ItemTypeModel ValidItemType()

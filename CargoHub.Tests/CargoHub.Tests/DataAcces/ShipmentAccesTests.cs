@@ -27,7 +27,7 @@ public class ShipmentAccesTests
         await ShipmentAcces.Create(CreateShipment("first"));
         await ShipmentAcces.Create(CreateShipment("second"));
 
-        var shipments = (await ShipmentAcces.GetAll()).ToList();
+        var shipments = (await ShipmentAcces.GetAll()).Items.ToList();
 
         Assert.Equal(2, shipments.Count);
         Assert.Contains(shipments, shipment => shipment.Reference == "first");

@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Data.Sqlite;
 using Project.DataAccess;
 
 public class UserEndpointPermissionAccesTests : IDisposable
@@ -8,6 +9,7 @@ public class UserEndpointPermissionAccesTests : IDisposable
     [Fact]
     public void CreateTable_CreatesPermissionTable()
     {
+        AccountAcces.CreateTable(_database.Path);
         UserAcces.CreateTable(_database.Path);
 
         UserEndpointPermissionAcces.CreateTable(_database.Path);
@@ -18,6 +20,7 @@ public class UserEndpointPermissionAccesTests : IDisposable
     [Fact]
     public void ResetDatabase_RecreatesPermissionTable()
     {
+        AccountAcces.CreateTable(_database.Path);
         UserAcces.CreateTable(_database.Path);
         UserEndpointPermissionAcces.CreateTable(_database.Path);
 
@@ -29,12 +32,45 @@ public class UserEndpointPermissionAccesTests : IDisposable
     [Fact]
     public void DropTable_RemovesPermissionTable()
     {
+        AccountAcces.CreateTable(_database.Path);
         UserAcces.CreateTable(_database.Path);
         UserEndpointPermissionAcces.CreateTable(_database.Path);
 
         UserEndpointPermissionAcces.DropTable(_database.Path);
 
         Assert.False(TableExists());
+    }
+
+    [Fact]
+    public async Task Grant_ExistingApiKeyUser_HasPermission()
+    {
+        AccountAcces.CreateTable(_database.Path);
+        UserAcces.CreateTable(_database.Path);
+        UserEndpointPermissionAcces.CreateTable(_database.Path);
+        var account = await _database.CreateAccount();
+        var apiKey = await UserAcces.Create(
+            "Test app", account.AccountId, _database.Path);
+        var userId = await UserAcces.GetUserId(apiKey, _database.Path);
+
+        await UserEndpointPermissionAcces.Grant(
+            userId!.Value, "items", "get", _database.Path);
+
+        var hasPermission = await UserEndpointPermissionAcces.HasPermission(
+            userId.Value, "items", "get", _database.Path);
+
+        Assert.True(hasPermission);
+    }
+
+    [Fact]
+    public async Task Grant_UnknownApiKeyUser_ThrowsForeignKeyConstraint()
+    {
+        AccountAcces.CreateTable(_database.Path);
+        UserAcces.CreateTable(_database.Path);
+        UserEndpointPermissionAcces.CreateTable(_database.Path);
+
+        await Assert.ThrowsAsync<SqliteException>(
+            () => UserEndpointPermissionAcces.Grant(
+                999999, "items", "get", _database.Path));
     }
 
     private bool TableExists()

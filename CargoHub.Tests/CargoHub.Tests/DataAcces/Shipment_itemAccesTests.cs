@@ -37,7 +37,7 @@ public class Shipment_itemAccesTests
         Shipment_itemAcces.ResetDatabase(database.Path);
 
         Assert.True(database.TableExists("Shipment_item"));
-        Assert.Empty(await Shipment_itemAcces.GetItemsByShipmentId(1));
+        Assert.Empty((await Shipment_itemAcces.GetItemsByShipmentId(1)).Items);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class Shipment_itemAccesTests
         database.AddShipmentItem(1, 2, 6);
         database.AddShipmentItem(2, 3, 8);
 
-        var items = (await Shipment_itemAcces.GetItemsByShipmentId(1)).ToList();
+        var items = (await Shipment_itemAcces.GetItemsByShipmentId(1)).Items.ToList();
 
         Assert.Equal(2, items.Count);
         Assert.Contains(items, item => item.Item_ID == 1 && item.Amount == 4);
@@ -74,9 +74,9 @@ public class Shipment_itemAccesTests
             });
 
         var shipmentOneItems =
-            (await Shipment_itemAcces.GetItemsByShipmentId(1)).ToList();
+            (await Shipment_itemAcces.GetItemsByShipmentId(1)).Items.ToList();
         var shipmentTwoItems =
-            (await Shipment_itemAcces.GetItemsByShipmentId(2)).ToList();
+            (await Shipment_itemAcces.GetItemsByShipmentId(2)).Items.ToList();
 
         Assert.Equal(2, shipmentOneItems.Count);
         Assert.Contains(shipmentOneItems, item => item.Item_ID == 2 && item.Amount == 5);
@@ -97,7 +97,7 @@ public class Shipment_itemAccesTests
             1,
             Array.Empty<ShipmentItemModel>());
 
-        Assert.Empty(await Shipment_itemAcces.GetItemsByShipmentId(1));
+        Assert.Empty((await Shipment_itemAcces.GetItemsByShipmentId(1)).Items);
     }
 
     private sealed class TestDatabase : IDisposable

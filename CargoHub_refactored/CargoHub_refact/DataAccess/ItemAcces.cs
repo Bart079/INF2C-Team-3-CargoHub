@@ -4,7 +4,7 @@ public static class ItemAcces
 {
     private static string _Table = "Item";
 
-    public static async Task<IEnumerable<ItemModel>> GetAll()
+    public static async Task<PaginationResponse<ItemModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -31,7 +31,12 @@ public static class ItemAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemModel>(sql);
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemModel?> GetById(long id)
@@ -213,7 +218,8 @@ public static class ItemAcces
     }
 
     // supplier
-    public static async Task<IEnumerable<ItemModel>> GetSupplierItemsById(int id)
+    public static async Task<PaginationResponse<ItemModel>> GetSupplierItemsById(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -241,6 +247,12 @@ public static class ItemAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<ItemModel>(sql, new { id });
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 }

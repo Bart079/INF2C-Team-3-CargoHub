@@ -37,7 +37,8 @@ public static class Shipment_itemAcces
         DropTable(path);
         CreateTable(path);
     }
-    public static async Task<IEnumerable<ShipmentItemModel>> GetItemsByShipmentId(int shipmentId)
+    public static async Task<PaginationResponse<ShipmentItemModel>> GetItemsByShipmentId(
+        int shipmentId, PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -46,13 +47,14 @@ public static class Shipment_itemAcces
                 item_id AS Item_ID,
                 amount AS Amount
             FROM Shipment_item
-            WHERE shipment_id = @shipmentId;";
+            WHERE shipment_id = @shipmentId
+            ORDER BY shipment_item_id;";
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<ShipmentItemModel>(
-            sql, new { shipmentId });
+        return await PaginationHelper.GetPageAsync<ShipmentItemModel>(
+            connection, sql, pagination, new { shipmentId });
     }
     public static async Task ReplaceItemsForShipment(
         int shipmentId,

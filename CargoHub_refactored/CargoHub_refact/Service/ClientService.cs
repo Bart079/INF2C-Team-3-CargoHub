@@ -29,9 +29,9 @@ private void ValidateClient(ClientModel model)
             throw new ArgumentException("Phone number is too short.");
 }
 
-    public async Task<IEnumerable<ClientModel>> GetAllAsync()
+    public async Task<PaginationResponse<ClientModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await ClientAcces.GetAll();
+        return await ClientAcces.GetAll(pagination);
     }
 
     public async Task<ClientModel?> GetByIdAsync(int id)
@@ -67,7 +67,7 @@ private void ValidateClient(ClientModel model)
         return await ClientAcces.Delete(id);
     }
 
-    public async Task<IEnumerable<OrderModel>> GetOrdersAsync(int id)
+    public async Task<PaginationResponse<OrderModel>> GetOrdersAsync(int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));
@@ -77,6 +77,6 @@ private void ValidateClient(ClientModel model)
         if (client == null)
             throw new KeyNotFoundException("Client not found.");
 
-        return await OrderAcces.GetByClientId(id);
+        return await OrderAcces.GetByClientId(id, pagination);
     }
 }

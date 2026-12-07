@@ -15,9 +15,9 @@ public class ShipmentsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] PaginationQuery pagination)
     {
-        var result = await _shipmentService.GetAllAsync();
+        var result = await _shipmentService.GetAllAsync(pagination);
         return Ok(result);
     }
 
@@ -60,24 +60,24 @@ public class ShipmentsController : ControllerBase
     }
 
     [HttpGet("{id:int}/orders")]
-    public async Task<IActionResult> GetOrders(int id)
+    public async Task<IActionResult> GetOrders(int id, [FromQuery] PaginationQuery pagination)
     {
         var parent = await _shipmentService.GetByIdAsync(id);
         if (parent == null)
             return NotFound();
 
-        var result = await _shipmentService.GetOrdersAsync(id);
+        var result = await _shipmentService.GetOrdersAsync(id, pagination);
         return Ok(result);
     }
 
     [HttpGet("{id:int}/items")]
-    public async Task<IActionResult> GetItems(int id)
+    public async Task<IActionResult> GetItems(int id, [FromQuery] PaginationQuery pagination)
     {
         var parent = await _shipmentService.GetByIdAsync(id);
         if (parent == null)
             return NotFound();
 
-        var result = await _shipmentService.GetItemsAsync(id);
+        var result = await _shipmentService.GetItemsAsync(id, pagination);
         return Ok(result);
     }
 

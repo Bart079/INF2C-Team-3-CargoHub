@@ -15,9 +15,9 @@ public class TransfersApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var transfers =
-            await response.Content.ReadFromJsonAsync<List<TransferModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<TransferModel>>();
         Assert.NotNull(transfers);
-        Assert.Contains(transfers, result => result.ID == transfer.ID);
+        Assert.Contains(transfers.Items, result => result.ID == transfer.ID);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class TransfersApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(
-            await response.Content.ReadFromJsonAsync<List<TransferItemModel>>());
+            await response.Content.ReadFromJsonAsync<PaginationResponse<TransferItemModel>>());
     }
 
     [Fact]

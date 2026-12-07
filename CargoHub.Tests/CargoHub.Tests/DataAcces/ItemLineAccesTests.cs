@@ -13,7 +13,7 @@ public class ItemLineAccesTests : IDisposable
 
         var ItemLines = await Item_lineAcces.GetAll();
 
-        Assert.Single(ItemLines);
+        Assert.Single(ItemLines.Items);
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public class ItemLineAccesTests : IDisposable
     {
         var ItemLines = await Item_lineAcces.GetAll();
 
-        Assert.Empty(ItemLines);
+        Assert.Empty(ItemLines.Items);
     }
 
     [Fact]
@@ -143,7 +143,8 @@ public class ItemLineAccesTests : IDisposable
     {
         var item = await _database.CreateItem();
 
-        var items = (await Item_lineAcces.GetItems((int)item.Item_Line_ID)).ToList();
+        var items = (await Item_lineAcces.GetItems(
+            (int)item.Item_Line_ID)).Items.ToList();
 
         Assert.Single(items);
         Assert.Equal(item.ID, items[0].ID);

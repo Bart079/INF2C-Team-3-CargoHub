@@ -15,9 +15,9 @@ public class WarehouseApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var warehouses =
-            await response.Content.ReadFromJsonAsync<List<WarehouseModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<WarehouseModel>>();
         Assert.NotNull(warehouses);
-        Assert.Contains(warehouses, result => result.ID == warehouse.ID);
+        Assert.Contains(warehouses.Items, result => result.ID == warehouse.ID);
     }
 
     [Fact]
@@ -136,9 +136,9 @@ public class WarehouseApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var locations =
-            await response.Content.ReadFromJsonAsync<List<LocationModel>>();
+            await response.Content.ReadFromJsonAsync<PaginationResponse<LocationModel>>();
         Assert.NotNull(locations);
-        Assert.Single(locations);
+        Assert.Single(locations.Items);
     }
 
     [Fact]
@@ -150,9 +150,10 @@ public class WarehouseApiTests : IDisposable
             $"{Url}/{warehouse.ID}/locations");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var locations = await response.Content.ReadFromJsonAsync<List<LocationModel>>();
+        var locations = await response.Content
+            .ReadFromJsonAsync<PaginationResponse<LocationModel>>();
         Assert.NotNull(locations);
-        Assert.Empty(locations);
+        Assert.Empty(locations.Items);
     }
 
     [Fact]

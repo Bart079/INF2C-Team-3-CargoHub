@@ -24,9 +24,9 @@ public class SupplierService : ISupplierService
             throw new ArgumentException("Phone number is too short.");
     }
 
-    public async Task<IEnumerable<SupplierModel>> GetAllAsync()
+    public async Task<PaginationResponse<SupplierModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await SupplierAcces.GetAll();
+        return await SupplierAcces.GetAll(pagination);
     }
 
     public async Task<SupplierModel?> GetByIdAsync(int id)
@@ -66,11 +66,12 @@ public class SupplierService : ISupplierService
         return await SupplierAcces.Delete(id);
     }
 
-    public async Task<IEnumerable<ItemModel>> GetSupplierItemsAsync(int id)
+    public async Task<PaginationResponse<ItemModel>> GetSupplierItemsAsync(
+        int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-            return Enumerable.Empty<ItemModel>();
+            return PaginationResponse<ItemModel>.Empty(pagination);
 
-        return await ItemAcces.GetSupplierItemsById(id);
+        return await ItemAcces.GetSupplierItemsById(id, pagination);
     }
 }

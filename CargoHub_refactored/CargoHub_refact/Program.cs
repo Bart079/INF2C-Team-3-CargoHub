@@ -1,8 +1,16 @@
 using Project.Middleware;
+using Project.Migrations;
 using Microsoft.OpenApi.Models;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    AccountPermissionsMigration.Run();
+    ApiKeyEndpointPermissionsMigration.Run();
+    SwaggerAccountPermissionsMigration.Run();
+}
 
 builder.Services.AddControllers();
 
@@ -42,6 +50,8 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();
@@ -54,23 +64,82 @@ builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
+// Performance logging service
+builder.Services.AddSingleton<PerformanceLogService>(provider =>
+{
+    // Haal de configuratie en omgeving op
+    var configuration =
+        provider.GetRequiredService<IConfiguration>();
+
+    // Haal de logdirectory op uit de configuratie of gebruik een standaardwaarde
+    var environment =
+        provider.GetRequiredService<IWebHostEnvironment>();
+
+    string directory =
+        configuration["Performance:LogDirectory"]
+        ?? "Logs/Performance";
+
+    string path = Path.GetFullPath(
+        directory,
+        environment.ContentRootPath);
+
+    return new PerformanceLogService(path);
+});
+// Lezen en schrijven gebruiken dezelfde service en dezelfde lock.
+builder.Services.AddSingleton<IPerformanceLogService>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddSingleton<IPerformanceLogReader>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddScoped<IPerformanceMetricsService, PerformanceMetricsService>();
+
+builder.Services.AddSingleton<IAccessLogService>(provider =>
+{
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    string directory =
+        configuration["AccessLog:LogDirectory"]
+        ?? "Logs/Access";
+    string path = Path.GetFullPath(directory, environment.ContentRootPath);
+
+    return new AccessLogService(path);
+});
+
+builder.Services
+    .AddOptions<PerformanceOptions>()
+    .Bind(builder.Configuration.GetSection("Performance"))
+    .Validate(
+        options => double.IsFinite(options.ThresholdMs)
+            && options.ThresholdMs > 0,
+        "Performance threshold must be greater than zero.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddHttpClient("PerformanceNotifications", client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(10);
+    })
+    .RemoveAllLoggers();
+
+builder.Services.AddSingleton<PerformanceNotificationService>();
+builder.Services.AddSingleton<IPerformanceNotificationService>(
+    provider => provider.GetRequiredService<PerformanceNotificationService>());
+builder.Services.AddHostedService<PerformanceNotificationService>(
+    provider => provider.GetRequiredService<PerformanceNotificationService>());
 
 var app = builder.Build();
+// Performance logging middleware
+app.UseMiddleware<PerformanceMiddleware>();
 
 // Centrale exception handler
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRouting();
-/*if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-} */
 
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseMiddleware<APIKeyMiddleware>(); // moet voor mapcontrollers eerst checken dan api endpoints beschikbaarmaken
+
 app.MapControllers();
 
 // Health endpoint

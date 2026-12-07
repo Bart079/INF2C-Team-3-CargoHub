@@ -4,7 +4,7 @@ public static class Item_lineAcces
 {
     private static string _Table = "Item_line";
 
-    public static async Task<IEnumerable<ItemLineModel>> GetAll()
+    public static async Task<PaginationResponse<ItemLineModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -18,7 +18,12 @@ public static class Item_lineAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemLineModel>(sql);
+        return await PaginationHelper.GetPageAsync<ItemLineModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<ItemLineModel?> GetById(int id)
@@ -84,7 +89,8 @@ public static class Item_lineAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<ItemModel>> GetItems(int id)
+    public static async Task<PaginationResponse<ItemModel>> GetItems(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -112,7 +118,13 @@ public static class Item_lineAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<ItemModel>(sql, new { id });
+        return await PaginationHelper.GetPageAsync<ItemModel>(
+            connection,
+            sql,
+            pagination,
+            new { id },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static bool ValidateById(long id)

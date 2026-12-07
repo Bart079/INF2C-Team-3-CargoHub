@@ -4,7 +4,7 @@ public static class OrderAcces
 {
     private static string _Table = "\"Order\"";
 
-    public static async Task<IEnumerable<OrderModel>> GetAll()
+    public static async Task<PaginationResponse<OrderModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -26,7 +26,12 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<OrderModel>(sql);
+        return await PaginationHelper.GetPageAsync<OrderModel>(
+            connection,
+            sql,
+            pagination,
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<OrderModel?> GetById(int id)
@@ -116,7 +121,8 @@ public static class OrderAcces
         return await connection.ExecuteAsync(sql, new { id }) > 0;
     }
 
-    public static async Task<IEnumerable<OrderItemModel>> GetItems(int id)
+    public static async Task<PaginationResponse<OrderItemModel>> GetItems(
+        int id, PaginationQuery? pagination = null)
     {
         const string sql = """
             SELECT
@@ -131,7 +137,12 @@ public static class OrderAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.QueryAsync<OrderItemModel>(sql, new { id });
+        return await PaginationHelper.GetPageAsync<OrderItemModel>(
+            connection,
+            sql,
+            pagination,
+            new { id },
+            idColumn: "ID");
     }
 
     public static async Task<bool> UpdateItems(int id, IEnumerable<OrderItemModel> items)
@@ -225,7 +236,8 @@ public static class OrderAcces
     }
 
 
-    public static async Task<IEnumerable<OrderModel>> GetByClientId(int clientId)
+    public static async Task<PaginationResponse<OrderModel>> GetByClientId(
+        int clientId, PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -248,8 +260,13 @@ public static class OrderAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<OrderModel>(
-            sql, new { clientId });
+        return await PaginationHelper.GetPageAsync<OrderModel>(
+            connection,
+            sql,
+            pagination,
+            new { clientId },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 
     public static async Task<bool> ValidateId(int id)
