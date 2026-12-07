@@ -50,6 +50,9 @@ public class APIKeyMiddleware
             return;
         }
 
+        // Bewaar het ID van de gevalideerde API-key voor rate limiting.
+        context.Items[ApiRequestIdentity.UserIdKey] = identity.UserId;
+
         if (identity.AccountId is int authenticatedAccountId)
         {
             context.Items[ApiRequestIdentity.AccountIdKey] =

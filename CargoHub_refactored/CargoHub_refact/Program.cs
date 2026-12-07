@@ -19,6 +19,9 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
 
+// Resource protection
+builder.Services.AddCargoHubRateLimiting(builder.Configuration);
+
 builder.Services.Configure<ExceptionHandlerOptions>(options =>
     options.AllowStatusCode404Response = true);
 
@@ -139,6 +142,9 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseMiddleware<APIKeyMiddleware>(); // moet voor mapcontrollers eerst checken dan api endpoints beschikbaarmaken
+
+// Rate limiting gebruikt de identiteit van de gevalideerde API-key.
+app.UseRateLimiter();
 
 app.MapControllers();
 
