@@ -16,7 +16,7 @@ public class APIKeyMiddleware
         IApiKeyService apiKeyService)
     {
 
-         // Health endpoint mag zonder API-key worden aangeroepen
+        // Health endpoint mag zonder API-key worden aangeroepen
         if (context.Request.Path.Equals(
             "/api/v2/health",
             StringComparison.OrdinalIgnoreCase))
@@ -95,7 +95,10 @@ public class APIKeyMiddleware
                 return;
             }
             if (requiredRole is not null &&
-                !await UserAcces.HasAccountRole(userId.Value, requiredRole.Role))
+                !string.Equals(
+                    ApiRequestIdentity.GetRole(context),
+                    requiredRole.Role,
+                    StringComparison.OrdinalIgnoreCase))
             {
                 await WriteProblemAsync(
                     context,
