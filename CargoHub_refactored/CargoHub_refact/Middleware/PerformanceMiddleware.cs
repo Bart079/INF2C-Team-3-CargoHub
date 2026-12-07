@@ -7,6 +7,7 @@ public class PerformanceMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly IPerformanceLogService _performanceLogService;
+    private readonly IAccessLogService _accessLogService;
     private readonly ILogger<PerformanceMiddleware> _logger;
     private readonly IPerformanceNotificationService _notificationService;
     private readonly PerformanceOptions _options;
@@ -14,12 +15,14 @@ public class PerformanceMiddleware
     public PerformanceMiddleware(
         RequestDelegate next,
         IPerformanceLogService performanceLogService,
+        IAccessLogService accessLogService,
         ILogger<PerformanceMiddleware> logger,
         IPerformanceNotificationService notificationService,
         IOptions<PerformanceOptions> options)
     {
         _next = next;
         _performanceLogService = performanceLogService;
+        _accessLogService = accessLogService;
         _logger = logger;
         _notificationService = notificationService;
         _options = options.Value;
@@ -51,6 +54,25 @@ public class PerformanceMiddleware
                 _logger.LogError(
                     exception,
                     "Failed to write performance log");
+            }
+
+            var accessEntry = new AccessLogEntry
+            {
+                Endpoint = endpoint,
+                Account = ApiRequestIdentity.GetAccountId(context) ?? -1,
+                Role = ApiRequestIdentity.GetRole(context) ?? "unauthorized",
+                Timestamp = DateTimeOffset.UtcNow
+            };
+
+            try
+            {
+                await _accessLogService.LogAsync(accessEntry);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Failed to write access log");
             }
 
             if (_options.IsThresholdExceeded(entry.DurationMs))
