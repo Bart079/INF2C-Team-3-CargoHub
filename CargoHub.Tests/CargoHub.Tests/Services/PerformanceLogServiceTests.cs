@@ -92,7 +92,7 @@ public class PerformanceLogServiceTests : IDisposable
         Assert.Equal(3, lines.Length);
     }
 
-    // 
+    // Test of logs van verschillende dagen in aparte bestanden terechtkomen.
     [Fact]
     public async Task LogAsync_DifferentDates_CreatesSeparateFiles()
     {
@@ -156,7 +156,7 @@ public class PerformanceLogServiceTests : IDisposable
         }
     }
 
-    // Test of de service correct wordt afgesloten en de lock wordt vrijgegeven
+    // Test of een nieuwe instantie van de service de bestaande logregels behoudt.
     [Fact]
     public async Task LogAsync_ServiceRestart_PreservesExistingLogs()
     {
