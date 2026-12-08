@@ -57,8 +57,11 @@ builder.Services.Configure<SmtpOptions>(
     builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailService, MailKitEmailService>();
 builder.Services.AddScoped<IBlockageService, BlockageService>();
-builder.Services.AddHostedService<BlockageBackgroundService>();
 builder.Services.AddScoped<NotificationQueueService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<BlockageBackgroundService>();
+}
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IClientService, ClientService>();

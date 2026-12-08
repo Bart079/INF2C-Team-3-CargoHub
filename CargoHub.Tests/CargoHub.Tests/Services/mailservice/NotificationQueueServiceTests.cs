@@ -34,7 +34,7 @@ public class NotificationQueueServiceTests : IDisposable
             Item_Status = "Transit"
         };
 
-        await NotificationAcces.Create(notification);
+        var createdNotification = await NotificationAcces.Create(notification);
 
         //act
         await _service.ProcessQueueAsync("test@gmail.com");
@@ -46,8 +46,9 @@ public class NotificationQueueServiceTests : IDisposable
             "test@gmail.com",
             _fakeEmailService.SentEmails[0].Recipient);
 
-        var savedNotification =
-            await NotificationAcces.GetById(notification.ID);
+        var savedNotification = await NotificationAcces.GetById(createdNotification.ID);
+
+        Assert.True(savedNotification!.Is_Sent);
 
         Assert.True(savedNotification!.Is_Sent);
     }

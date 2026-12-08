@@ -1,9 +1,18 @@
 using Project.DataAccess;
 using Dapper;
+using Microsoft.Extensions.Configuration;
 
 public class BlockageServiceTests : IDisposable
 {
-    private readonly BlockageService _service = new();
+    private readonly BlockageService _service = new BlockageService(
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Blockage:CheckFromDate"] = "2026-12-08T00:00:00"
+            })
+            .Build()
+    );
+
     private readonly AccessTestDatabase _database = new();
 
     public BlockageServiceTests()

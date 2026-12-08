@@ -2,13 +2,21 @@ using Dapper;
 using Project.DataAccess;
 using Project.Logic.Services;
 using CargoHub.Tests.Fakes;
+using Microsoft.Extensions.Configuration;
 
 public class BlockageNotificationTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
     private readonly FakeEmailService _fakeEmailService = new();
 
-    private readonly BlockageService _blockageService = new();
+    private readonly BlockageService _blockageService = new BlockageService(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Blockage:CheckFromDate"] = "2026-12-08T00:00:00"
+            })
+            .Build()
+    );
+
     private NotificationQueueService _queueService;
 
     public BlockageNotificationTests()

@@ -88,6 +88,7 @@ public class ClientsApiTests : IDisposable
                 reference TEXT,
                 customer_po_number TEXT,
                 order_status TEXT,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 shipping_notes TEXT,
                 warehouse_id INTEGER,
                 ship_to_client_id INTEGER,

@@ -216,7 +216,7 @@ public static class NotificationAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryFirstOrDefaultAsync<bool>(sql, new { itemType, itemId, itemStatus });
+        return await connection.QueryFirstOrDefaultAsync<bool>(sql, new { itemType = itemType.ToString(), itemId, itemStatus });
     }
 
     public static async Task Resolve(NotificationItemType itemType,int itemId)
@@ -231,7 +231,7 @@ public static class NotificationAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        await connection.ExecuteAsync(sql, new { itemType, itemId });
+        await connection.ExecuteAsync(sql, new { itemType = itemType.ToString(), itemId });
     }
 
     public static async Task<NotificationModel?> GetActiveNotification(NotificationItemType itemType, int itemId)
@@ -247,7 +247,7 @@ public static class NotificationAcces
                 is_sent AS Is_Sent,
                 is_resolved AS Is_Resolved
             FROM Notification
-            WHERE item_id = @itemid
+            WHERE item_id = @itemId
             AND itemtype = @itemType
             AND is_resolved = 0;
             """;

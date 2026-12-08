@@ -1,8 +1,17 @@
 using Project.DataAccess;
+using Microsoft.Extensions.Configuration;
 
 public class BlockageService : IBlockageService
 {
     private const int MaxBlockageDurationMinutes = 15;
+    private readonly DateTime _checkFromDate;
+
+    public BlockageService(IConfiguration configuration)
+    {
+        _checkFromDate = DateTime.Parse(
+            configuration["Blockage:CheckFromDate"]!
+        );
+    }
     public async Task CheckBlockagesAsync()
     {
         //ophalen
@@ -13,6 +22,10 @@ public class BlockageService : IBlockageService
         //blokkades controleren SHIPMENTS
         foreach (var shipment in shipments)
         {
+            if (shipment.Status_Updated_At < _checkFromDate)
+            {
+                continue;
+            }
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Shipment, shipment.ID);
             if (activeNotification != null &&
                 activeNotification.Item_Status != shipment.Shipment_Status)
@@ -41,6 +54,10 @@ public class BlockageService : IBlockageService
         //blokkades controleren ORDERS
         foreach (var order in orders)
         {
+            if (order.Status_Updated_At < _checkFromDate)
+            {
+                continue;
+            }
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Order, order.ID);
             if (activeNotification != null &&
                 activeNotification.Item_Status != order.Order_Status)
@@ -70,6 +87,11 @@ public class BlockageService : IBlockageService
         //blokkades controleren TRANSFERS
         foreach (var transfer in transfers)
         {
+            if (transfer.Status_Updated_At < _checkFromDate)
+            {
+                continue;
+            }
+
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Transfer, transfer.ID);
             if (activeNotification != null && activeNotification.Item_Status != transfer.Transfer_Status)
             {

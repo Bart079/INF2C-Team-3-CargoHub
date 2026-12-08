@@ -81,6 +81,7 @@ public class ShipmentsApiTests : IDisposable
                 shipment_date DATETIME NOT NULL,
                 shipment_type TEXT NOT NULL,
                 shipment_status TEXT NOT NULL,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,                
                 carrier_name TEXT NOT NULL,
                 shipping_method TEXT NOT NULL,
                 payment_type TEXT NOT NULL,
