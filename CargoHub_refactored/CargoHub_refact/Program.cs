@@ -10,6 +10,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     AccountPermissionsMigration.Run();
     ApiKeyEndpointPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();
+    RateLimitConfigurationMigration.Run();
 }
 
 builder.Services.AddControllers();
