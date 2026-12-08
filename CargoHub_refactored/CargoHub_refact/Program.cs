@@ -60,6 +60,7 @@ builder.Services.AddScoped<IBlockageService, BlockageService>();
 builder.Services.AddHostedService<BlockageBackgroundService>();
 builder.Services.AddScoped<NotificationQueueService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();
@@ -73,7 +74,7 @@ builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 // Performance logging service
-builder.Services.AddSingleton<IPerformanceLogService>(provider =>
+builder.Services.AddSingleton<PerformanceLogService>(provider =>
 {
     // Haal de configuratie en omgeving op
     var configuration =
@@ -92,6 +93,24 @@ builder.Services.AddSingleton<IPerformanceLogService>(provider =>
         environment.ContentRootPath);
 
     return new PerformanceLogService(path);
+});
+// Lezen en schrijven gebruiken dezelfde service en dezelfde lock.
+builder.Services.AddSingleton<IPerformanceLogService>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddSingleton<IPerformanceLogReader>(provider =>
+    provider.GetRequiredService<PerformanceLogService>());
+builder.Services.AddScoped<IPerformanceMetricsService, PerformanceMetricsService>();
+
+builder.Services.AddSingleton<IAccessLogService>(provider =>
+{
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    string directory =
+        configuration["AccessLog:LogDirectory"]
+        ?? "Logs/Access";
+    string path = Path.GetFullPath(directory, environment.ContentRootPath);
+
+    return new AccessLogService(path);
 });
 
 builder.Services

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Project.DataAccess;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Project.Middleware;
@@ -12,10 +11,12 @@ public class APIKeyMiddleware
     {
         _next = next;
     }
-    public async Task InvokeAsync(HttpContext context)// bevat info over volledige httpaanvraag
+    public async Task InvokeAsync(
+        HttpContext context,
+        IApiKeyService apiKeyService)
     {
 
-         // Health endpoint mag zonder API-key worden aangeroepen
+        // Health endpoint mag zonder API-key worden aangeroepen
         if (context.Request.Path.Equals(
             "/api/v2/health",
             StringComparison.OrdinalIgnoreCase))
@@ -36,9 +37,9 @@ public class APIKeyMiddleware
             return;
         }
 
-        var userId = await UserAcces.GetUserId(apikey);
-        
-        if (userId is null)
+        var identity = await apiKeyService.GetIdentityAsync(apikey);
+
+        if (identity is null)
         {
             await WriteProblemAsync(
                 context,
@@ -49,11 +50,22 @@ public class APIKeyMiddleware
             return;
         }
 
+        if (identity.AccountId is int authenticatedAccountId)
+        {
+            context.Items[ApiRequestIdentity.AccountIdKey] =
+                authenticatedAccountId;
+            if (identity.Role is not null)
+            {
+                context.Items[ApiRequestIdentity.RoleKey] = identity.Role;
+            }
+        }
+
         var endpoint = context.GetEndpoint();
         var requiredPermission =
             endpoint?.Metadata.GetMetadata<RequirePermissionAttribute>();
+        var requiredRole = endpoint?.Metadata.GetMetadata<RequireAccountRoleAttribute>();
         var controllerAction = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        if (controllerAction is not null || requiredPermission is not null)
+        if (controllerAction is not null || requiredPermission is not null || requiredRole is not null)
         {
             var action = GetAction(context.Request.Method);
 
@@ -68,8 +80,10 @@ public class APIKeyMiddleware
                 return;
             }
 
-            var hasPermission = await UserEndpointPermissionAcces.HasPermission(
-                userId.Value, requiredPermission.Resource, action);
+            var hasPermission = await apiKeyService.HasPermissionAsync(
+                identity.UserId,
+                requiredPermission.Resource,
+                action);
             if (!hasPermission)
             {
                 await WriteProblemAsync(
@@ -77,6 +91,20 @@ public class APIKeyMiddleware
                     StatusCodes.Status403Forbidden,
                     "Forbidden",
                     "Geen toestemming voor dit endpoint");
+
+                return;
+            }
+            if (requiredRole is not null &&
+                !string.Equals(
+                    ApiRequestIdentity.GetRole(context),
+                    requiredRole.Role,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteProblemAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "Geen toestemming voor deze accountrol");
 
                 return;
             }

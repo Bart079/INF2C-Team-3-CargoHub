@@ -12,5 +12,7 @@ services:
       Performance__DiscordWebhookUrl: ${PERFORMANCE_DISCORD_WEBHOOK_URL:-}
     volumes:
       - cargohub-data:/app/data
+      - access-logs:/app/Logs/Access
 volumes:
   cargohub-data:
+  access-logs:

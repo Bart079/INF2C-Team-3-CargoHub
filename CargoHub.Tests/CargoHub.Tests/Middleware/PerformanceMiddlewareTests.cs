@@ -22,6 +22,7 @@ public class PerformanceMiddlewareTests
                 return Task.CompletedTask;
             },
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance,
             new FakePerformanceNotificationService(),
             Options.Create(new PerformanceOptions()));
@@ -58,6 +59,7 @@ public class PerformanceMiddlewareTests
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(50),
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance,
             new FakePerformanceNotificationService(),
             Options.Create(new PerformanceOptions()));
@@ -140,6 +142,7 @@ public class PerformanceMiddlewareTests
         var notifications = new FakePerformanceNotificationService();
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(30), logs,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance, notifications,
             Options.Create(new PerformanceOptions { ThresholdMs = 1 }));
 
@@ -159,6 +162,7 @@ public class PerformanceMiddlewareTests
         var notifications = new FakePerformanceNotificationService();
         var middleware = new PerformanceMiddleware(
             _ => Task.CompletedTask, logs,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance, notifications,
             Options.Create(new PerformanceOptions { ThresholdMs = double.MaxValue }));
 
@@ -178,6 +182,7 @@ public class PerformanceMiddlewareTests
         var notifications = new FakePerformanceNotificationService();
         var middleware = new PerformanceMiddleware(
             async _ => await Task.Delay(30), logs,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance, notifications,
             Options.Create(new PerformanceOptions { ThresholdMs = 1 }));
 
@@ -194,6 +199,7 @@ public class PerformanceMiddlewareTests
         return new PerformanceMiddleware(
             _ => Task.CompletedTask,
             service,
+            new TestAccessLogService(),
             NullLogger<PerformanceMiddleware>.Instance,
             new FakePerformanceNotificationService(),
             Options.Create(new PerformanceOptions()));
@@ -241,6 +247,23 @@ public class PerformanceMiddlewareTests
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class TestAccessLogService : IAccessLogService
+    {
+        public List<AccessLogEntry> Entries { get; } = new();
+
+        public Task LogAsync(AccessLogEntry entry)
+        {
+            Entries.Add(entry);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(
+            DateTimeOffset from,
+            DateTimeOffset to) =>
+            Task.FromResult<IReadOnlyList<AccessLogEntry>>(
+                Array.Empty<AccessLogEntry>());
     }
 
     private sealed class TestResponseFeature
