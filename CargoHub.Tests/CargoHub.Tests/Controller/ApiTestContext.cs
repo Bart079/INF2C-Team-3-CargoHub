@@ -1,10 +1,17 @@
 using Dapper;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Project.DataAccess;
-using Microsoft.AspNetCore.Hosting;
 
 public sealed class ApiTestContext : IDisposable
 {
+    private static readonly string[] DefaultResources =
+    {
+        "accounts", "clients", "inventories", "item_groups", "item_lines",
+        "items", "item_types", "locations", "orders", "shipments",
+        "suppliers", "transfers", "warehouses"
+    };
+
     public AccessTestDatabase Database { get; } = new();
     public WebApplicationFactory<Program> _factory { get; }
     public HttpClient Client { get; }
@@ -12,9 +19,16 @@ public sealed class ApiTestContext : IDisposable
     public int UserId { get; }
 
     public ApiTestContext(bool grantAllPermissions = true)
+        : this(grantAllPermissions ? DefaultResources : Array.Empty<string>())
+    {
+    }
+
+    // Geef specifieke resources en eventuele testdata mee voor een endpointtest.
+    public ApiTestContext(string[] resources, string appName = "CargoHub API tests",
+        string? seedSql = null)
     {
         Database.CreateSchema();
-        ApiTestKey.Register("CargoHub API tests")
+        ApiTestKey.Register(appName)
             .GetAwaiter()
             .GetResult();
         AccountId = UserAcces.GetAccountId(ApiTestKey.ApiKey)
@@ -24,38 +38,36 @@ public sealed class ApiTestContext : IDisposable
             .GetAwaiter()
             .GetResult()!.Value;
 
-        if (grantAllPermissions)
+        if (resources.Length > 0 || seedSql is not null)
         {
-            var resources = new[]
-            {
-                "accounts", "clients", "inventories", "item_groups", "item_lines",
-                "items", "item_types", "locations", "orders", "shipments",
-                "suppliers", "transfers", "warehouses"
-            };
-            var actions = new[] { "get", "post", "put", "delete" };
-            // Voeg alle testpermissions toe via één verbinding en één transactie.
-            const string sql = """
-                INSERT INTO UserEndpointPermissions (user_id, resource, action)
-                VALUES (@UserId, @Resource, @Action);
-                """;
-
-            var permissions = from resource in resources
-                              from action in actions
-                              select new { UserId, Resource = resource, Action = action };
-
             using var connection = DatabaseConnection.CreateConnection(Database.Path);
             connection.Open();
             using var transaction = connection.BeginTransaction();
-            connection.Execute(sql, permissions, transaction);
+
+            // Voeg de testdata en permissions samen toe voordat de API start.
+            if (seedSql is not null)
+                connection.Execute(seedSql, transaction: transaction);
+
+            if (resources.Length > 0)
+            {
+                const string sql = """
+                    INSERT INTO UserEndpointPermissions (user_id, resource, action)
+                    VALUES (@UserId, @Resource, @Action);
+                    """;
+                var actions = new[] { "get", "post", "put", "delete" };
+                var permissions = from resource in resources
+                                  from action in actions
+                                  select new { UserId, Resource = resource, Action = action };
+                connection.Execute(sql, permissions, transaction);
+            }
+
             transaction.Commit();
         }
 
         _factory = new WebApplicationFactory<Program>()
-        .WithWebHostBuilder(builder =>
-            builder.UseEnvironment("Testing"));
-
-    Client = _factory.CreateClient();
-    Client.DefaultRequestHeaders.Add("X-API-KEY", ApiTestKey.ApiKey);
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
+        Client = _factory.CreateClient();
+        Client.DefaultRequestHeaders.Add("X-API-KEY", ApiTestKey.ApiKey);
     }
 
     public void Dispose()
