@@ -132,6 +132,9 @@ builder.Services.AddHostedService<PerformanceNotificationService>(
     provider => provider.GetRequiredService<PerformanceNotificationService>());
 
 var app = builder.Build();
+// Laad opgeslagen configuraties voor de eerste request. Bestaande tests gebruiken eigen databases.
+if (!app.Environment.IsEnvironment("Testing"))
+    await app.Services.GetRequiredService<RateLimitConfigurationService>().InitializeAsync();
 // Performance logging middleware
 app.UseMiddleware<PerformanceMiddleware>();
 

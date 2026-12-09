@@ -16,12 +16,15 @@ public sealed class RateLimitConfigurationManagementService : IRateLimitConfigur
 
     private readonly EndpointDataSource _endpoints;
     private readonly RateLimitOptions _defaults;
+    private readonly RateLimitConfigurationService _active;
 
     public RateLimitConfigurationManagementService(
-        EndpointDataSource endpoints, IOptions<RateLimitOptions> options)
+        EndpointDataSource endpoints, IOptions<RateLimitOptions> options,
+        RateLimitConfigurationService active)
     {
         _endpoints = endpoints;
         _defaults = options.Value;
+        _active = active;
     }
 
     public Task<IEnumerable<RateLimitConfigurationModel>> GetAllAsync()
@@ -36,7 +39,7 @@ public sealed class RateLimitConfigurationManagementService : IRateLimitConfigur
         var configuration = await ValidateAsync(model);
         try
         {
-            return await RateLimitConfigurationAcces.Create(configuration);
+            return await _active.ChangeAsync(() => RateLimitConfigurationAcces.Create(configuration));
         }
         catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067)
         {
@@ -53,7 +56,7 @@ public sealed class RateLimitConfigurationManagementService : IRateLimitConfigur
         var configuration = await ValidateAsync(model);
         try
         {
-            return await RateLimitConfigurationAcces.Update(id, configuration);
+            return await _active.ChangeAsync(() => RateLimitConfigurationAcces.Update(id, configuration));
         }
         catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067)
         {
@@ -62,9 +65,9 @@ public sealed class RateLimitConfigurationManagementService : IRateLimitConfigur
     }
 
     public Task<bool> DeleteAsync(int id)
-        => id <= 0 ? Task.FromResult(false) : RateLimitConfigurationAcces.Delete(id);
+        => id <= 0 ? Task.FromResult(false) : _active.ChangeAsync(() => RateLimitConfigurationAcces.Delete(id));
 
-    // Voor beheer en verificatie; de middleware gebruikt in FR-5.4 een cache.
+    // Lees de effectieve databaseconfiguratie voor beheer en verificatie.
     public async Task<RateLimitOptions> GetEffectiveOptionsAsync(int userId, string method, string route)
     {
         if (userId <= 0)
