@@ -11,6 +11,10 @@ services:
       Performance__ThresholdMs: ${PERFORMANCE_THRESHOLD_MS:-300}
       Performance__DiscordWebhookUrl: ${PERFORMANCE_DISCORD_WEBHOOK_URL:-}
       Blockage__CheckFromDate: "2026-12-08T00:00:00"
+      Smtp__Host: ${SMTP_HOST:?SMTP_HOST is required}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USERNAME:?SMTP_USERNAME is required}
+      Smtp__Password: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
     volumes:
       - cargohub-data:/app/data
       - access-logs:/app/Logs/Access
