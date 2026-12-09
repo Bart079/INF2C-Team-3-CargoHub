@@ -1,3 +1,4 @@
+using Dapper;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Project.DataAccess;
 using Microsoft.AspNetCore.Hosting;
@@ -32,11 +33,21 @@ public sealed class ApiTestContext : IDisposable
                 "suppliers", "transfers", "warehouses"
             };
             var actions = new[] { "get", "post", "put", "delete" };
-            foreach (var resource in resources)
-            foreach (var action in actions)
-                UserEndpointPermissionAcces.Grant(UserId, resource, action)
-                    .GetAwaiter()
-                    .GetResult();
+            // Voeg alle testpermissions toe via één verbinding en één transactie.
+            const string sql = """
+                INSERT INTO UserEndpointPermissions (user_id, resource, action)
+                VALUES (@UserId, @Resource, @Action);
+                """;
+
+            var permissions = from resource in resources
+                              from action in actions
+                              select new { UserId, Resource = resource, Action = action };
+
+            using var connection = DatabaseConnection.CreateConnection(Database.Path);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            connection.Execute(sql, permissions, transaction);
+            transaction.Commit();
         }
 
         _factory = new WebApplicationFactory<Program>()
