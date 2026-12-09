@@ -70,7 +70,7 @@ public class APIKeyMiddleware
         var controllerAction = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
         if (controllerAction is not null || requiredPermission is not null || requiredRole is not null)
         {
-            var action = GetAction(context.Request.Method);
+            var action = EndpointPermissionAction.FromHttpMethod(context.Request.Method);
 
             if (requiredPermission is null || action is null)
             {
@@ -138,19 +138,4 @@ public class APIKeyMiddleware
             contentType: "application/problem+json");
     }
 
-    private static string? GetAction(string method)
-    {
-        if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method))
-            return "get";
-        if (HttpMethods.IsPost(method))
-            return "post";
-        if (HttpMethods.IsPut(method))
-            return "put";
-        if (HttpMethods.IsDelete(method))
-            return "delete";
-        if (HttpMethods.IsPatch(method))
-            return "patch";
-
-        return null;
-    }
 }

@@ -80,4 +80,32 @@ public static class UserEndpointPermissionAcces
         return await connection.QuerySingleAsync<bool>(
             sql, new { UserId = userId, Resource = resource, Action = action });
     }
+    // Voeg alleen ontbrekende rechten toe voor de expliciet aangewezen Swagger-admin-key.
+    public static async Task<int> GrantMissingSwaggerPermissions(
+        int userId, IReadOnlyList<EndpointPermission> permissions, string? path = null)
+    {
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        using var transaction = connection.BeginTransaction();
+        var allowed = await connection.QuerySingleAsync<bool>("""
+            SELECT EXISTS (SELECT 1 FROM User u JOIN Account a ON a.account_id = u.account_id
+                WHERE u.user_id = @UserId AND u.app_name = 'Swagger' COLLATE NOCASE
+                    AND a.role = 'admin' COLLATE NOCASE);
+            """, new { UserId = userId }, transaction);
+        if (!allowed)
+            throw new InvalidOperationException("Configured Swagger key is not a Swagger admin API key.");
+
+        const string sql = """
+            INSERT INTO UserEndpointPermissions (user_id, resource, action)
+            SELECT @UserId, @Resource, @Action
+            WHERE NOT EXISTS (SELECT 1 FROM UserEndpointPermissions
+                WHERE user_id = @UserId AND resource = @Resource AND action = @Action);
+            """;
+        var added = 0;
+        foreach (var permission in permissions)
+            added += await connection.ExecuteAsync(sql, new { UserId = userId,
+                permission.Resource, permission.Action }, transaction);
+        transaction.Commit();
+        return added;
+    }
 }

@@ -1,5 +1,6 @@
 using Project.Middleware;
 using Project.Migrations;
+using Project.Initializers;
 using Microsoft.OpenApi.Models;
 
 
@@ -13,6 +14,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
 }
 
 builder.Services.AddControllers();
+builder.Services.AddSingleton<IEndpointPermissionRegistry, EndpointPermissionRegistry>();
 
 // Centrale exception handling
 builder.Services.AddProblemDetails();
@@ -150,6 +152,8 @@ app.MapControllers();
 
 // Health endpoint
 app.MapHealthChecks("/api/v2/health");
+
+await SwaggerPermissionsInitializer.RunAsync(app);
 
 app.Run();
 
