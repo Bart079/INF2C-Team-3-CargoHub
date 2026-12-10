@@ -153,20 +153,13 @@ public class ApiKeysApiTests : IDisposable
     {
         using var adminClient = await CreateAuthenticatedClientAsync(
             "admin",
-            permissionAction: "get");
+            permissionAction: "get",
+            additionalPermissionActions: new[] { "post", "delete" });
         var adminKey = adminClient.DefaultRequestHeaders
             .GetValues("X-API-KEY")
             .Single();
         var adminUserId = await UserAcces.GetUserId(adminKey);
         Assert.NotNull(adminUserId);
-        await UserEndpointPermissionAcces.Grant(
-            adminUserId.Value,
-            "api_keys",
-            "post");
-        await UserEndpointPermissionAcces.Grant(
-            adminUserId.Value,
-            "api_keys",
-            "delete");
 
         using var createProfileResponse = await adminClient.PostAsJsonAsync(
             ProfilesRoute,
@@ -508,7 +501,8 @@ public class ApiKeysApiTests : IDisposable
     private async Task<HttpClient> CreateAuthenticatedClientAsync(
         string role,
         bool grantPermission = true,
-        string permissionAction = "post")
+        string permissionAction = "post",
+        string[]? additionalPermissionActions = null)
     {
         var account = await CreateAccountAsync(role);
         var apiKey = await UserAcces.Create(
@@ -519,10 +513,28 @@ public class ApiKeysApiTests : IDisposable
 
         if (grantPermission)
         {
-            await UserEndpointPermissionAcces.Grant(
-                userId.Value,
-                "api_keys",
-                permissionAction);
+            var permissions = new[] { permissionAction }
+                .Concat(additionalPermissionActions ?? Array.Empty<string>())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(action => new
+                {
+                    UserId = userId.Value,
+                    Resource = "api_keys",
+                    Action = action
+                });
+
+            using var connection = DatabaseConnection.CreateConnection(
+                _database.Path);
+            await connection.OpenAsync();
+            using var transaction = await connection.BeginTransactionAsync();
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO UserEndpointPermissions (user_id, resource, action)
+                VALUES (@UserId, @Resource, @Action);
+                """,
+                permissions,
+                transaction);
+            await transaction.CommitAsync();
         }
 
         var client = _factory.CreateClient();
@@ -550,20 +562,27 @@ public class ApiKeysApiTests : IDisposable
         params (string Resource, string Action)[] permissions)
     {
         Assert.NotEmpty(permissions);
-        var created = await ApiKeyProfileAcces.Create(
-            appName,
-            permissions[0].Resource,
-            permissions[0].Action);
-        Assert.True(created);
-
-        foreach (var permission in permissions.Skip(1))
-        {
-            var profile = await ApiKeyProfileAcces.AddPermission(
-                appName,
+        using var connection = DatabaseConnection.CreateConnection(
+            _database.Path);
+        await connection.OpenAsync();
+        using var transaction = await connection.BeginTransactionAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO ApiKeyProfiles (app_name) VALUES (@AppName);",
+            new { AppName = appName },
+            transaction);
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO ApiKeyProfilePermissions (app_name, resource, action)
+            VALUES (@AppName, @Resource, @Action);
+            """,
+            permissions.Select(permission => new
+            {
+                AppName = appName,
                 permission.Resource,
-                permission.Action);
-            Assert.NotNull(profile);
-        }
+                permission.Action
+            }),
+            transaction);
+        await transaction.CommitAsync();
     }
 
     public void Dispose()
