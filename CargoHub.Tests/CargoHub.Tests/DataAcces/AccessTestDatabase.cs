@@ -6,6 +6,9 @@ public sealed class AccessTestDatabase : IDisposable
 {
     private readonly string? _previousDbPath;
 
+    // Bouw het lege databaseschema eenmalig op voor de gehele testsuite.
+    private static readonly Lazy<byte[]> SchemaTemplate = new(CreateSchemaTemplate);
+
     public string Path { get; } = System.IO.Path.Combine(
         System.IO.Path.GetTempPath(),
         $"cargohub-access-test-{Guid.NewGuid():N}.db");
@@ -19,25 +22,58 @@ public sealed class AccessTestDatabase : IDisposable
 
     public void CreateSchema()
     {
-        AccountAcces.CreateTable(Path);
-        ClientAcces.CreateTable(Path);
-        SupplierAcces.CreateTable(Path);
-        WarehouseAcces.CreateTable(Path);
-        UserAcces.CreateTable(Path);
-        UserEndpointPermissionAcces.CreateTable(Path);
-        LocationAcces.CreateTable(Path);
-        Item_groupAcces.CreateTable(Path);
-        Item_lineAcces.CreateTable(Path);
-        Item_typeAcces.CreateTable(Path);
-        ItemAcces.CreateTable(Path);
-        InventoryAcces.CreateTable(Path);
-        OrderAcces.CreateTable(Path);
-        Order_itemAcces.CreateTable(Path);
-        TransferAcces.CreateTable(Path);
-        Transfer_itemAcces.CreateTable(Path);
-        ShipmentAcces.CreateTable(Path);
-        NotificationAcces.CreateTable(Path);
-        Shipment_itemAcces.CreateTable(Path);
+        // Kopieer alleen naar een lege database, zodat bestaande testdata behouden blijft.
+        if (new FileInfo(Path).Length == 0)
+        {
+            File.WriteAllBytes(Path, SchemaTemplate.Value);
+            return;
+        }
+
+        // Behoud de oorspronkelijke werking voor databases met bestaande gegevens.
+        CreateSchemaAt(Path);
+    }
+
+    private static byte[] CreateSchemaTemplate()
+    {
+        var templatePath = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            $"cargohub-schema-template-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            using (File.Create(templatePath)) { }
+            CreateSchemaAt(templatePath);
+
+            // Alle verbindingen zijn gesloten voordat de database wordt ingelezen.
+            return File.ReadAllBytes(templatePath);
+        }
+        finally
+        {
+            if (File.Exists(templatePath))
+                File.Delete(templatePath);
+        }
+    }
+
+    private static void CreateSchemaAt(string path)
+    {
+        AccountAcces.CreateTable(path);
+        ClientAcces.CreateTable(path);
+        SupplierAcces.CreateTable(path);
+        WarehouseAcces.CreateTable(path);
+        UserAcces.CreateTable(path);
+        UserEndpointPermissionAcces.CreateTable(path);
+        LocationAcces.CreateTable(path);
+        Item_groupAcces.CreateTable(path);
+        Item_lineAcces.CreateTable(path);
+        Item_typeAcces.CreateTable(path);
+        ItemAcces.CreateTable(path);
+        InventoryAcces.CreateTable(path);
+        OrderAcces.CreateTable(path);
+        Order_itemAcces.CreateTable(path);
+        TransferAcces.CreateTable(path);
+        Transfer_itemAcces.CreateTable(path);
+        ShipmentAcces.CreateTable(path);
+        Shipment_itemAcces.CreateTable(path);
     }
 
     public Task<AccountModel> CreateAccount()

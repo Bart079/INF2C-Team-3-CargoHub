@@ -1,144 +1,88 @@
 using System.Net;
 using System.Net.Http.Json;
-using Dapper;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
-using Project.DataAccess;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 
 public class ShipmentsApiTests : IDisposable
 {
     private const string Url = "/api/v2/shipments";
 
-    private readonly string _dbPath;
-    private readonly string? _previousDbPath;
-    private readonly WebApplicationFactory<Program> _factory;
-    private readonly HttpClient _client;
+    // Gebruik dezelfde database en API-initialisatie als de andere endpointtests.
+    private readonly ApiTestContext _context = new(
+        new[] { "shipments" }, "CargoHub shipment API tests", SeedSql);
+    private HttpClient _client => _context.Client;
 
-    public ShipmentsApiTests()
-    {
-        _previousDbPath =
-            Environment.GetEnvironmentVariable("CARGOHUB_TEST_DB");
+    // Alleen de testdata is specifiek voor deze module. Het schema komt uit AccessTestDatabase.
+    private const string SeedSql = """
+        INSERT INTO Client (
+            client_id, name, address, city, zip_code, province, country,
+            contact_name, contact_phone, contact_email
+        )
+        VALUES (1, 'Bestaande Client', 'Teststraat 1', 'Rotterdam',
+            '3011 AA', 'Zuid-Holland', 'Netherlands', 'Test Persoon',
+            '0612345678', 'test@example.com');
 
-        _dbPath = Path.Combine(
-            Path.GetTempPath(),
-            $"cargohub-api-{Guid.NewGuid():N}.db"
-        );
+        INSERT INTO Warehouse (
+            warehouse_id, code, name, address, city, zip_code, province,
+            country, contact_name, contact_phone, contact_email
+        )
+        VALUES (1, 'WH-1', 'Test Warehouse', 'Teststraat 1', 'Rotterdam',
+            '3011 AA', 'Zuid-Holland', 'Netherlands', 'Test Persoon',
+            '0612345678', 'warehouse@example.com');
 
-        // Database maken voordat de API wordt gestart.
-        CreateTestDatabase();
+        INSERT INTO "Order" (
+            order_id, client_id, order_date, request_date, reference,
+            customer_po_number, order_status, shipping_notes,
+            warehouse_id, ship_to_client_id, bill_to_client_id
+        )
+        VALUES (1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+            'REF001', 'PO001', 'Pending', '', 1, 1, 1),
+            (2, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+            'REF002', 'PO002', 'Pending', '', 1, 1, 1);
 
-        Environment.SetEnvironmentVariable(
-            "CARGOHUB_TEST_DB", _dbPath);
+        INSERT INTO Location (location_id, warehouse_id, code, name)
+        VALUES (1, 1, 'LOC-1', 'Test Location');
 
-        UserAcces.CreateTable(_dbPath);
-        UserEndpointPermissionAcces.CreateTable(_dbPath);
-        ApiTestKey.Register("CargoHub shipment API tests", _dbPath)
-            .GetAwaiter()
-            .GetResult();
-        var userId = UserAcces.GetUserId(ApiTestKey.ApiKey, _dbPath)
-            .GetAwaiter()
-            .GetResult()!.Value;
-        foreach (var action in new[] { "get", "post", "put", "delete" })
-            UserEndpointPermissionAcces.Grant(userId, "shipments", action)
-                .GetAwaiter()
-                .GetResult();
+        INSERT INTO Supplier (
+            supplier_id, code, name, address, city, zip_code, province,
+            country, contact_name, phone_number, reference
+        )
+        VALUES (1, 'SUP-1', 'Test Supplier', 'Teststraat 1', 'Rotterdam',
+            '3011 AA', 'Zuid-Holland', 'Netherlands', 'Test Persoon',
+            '0612345678', 'SUP-REF');
 
-        _factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-                builder.UseEnvironment("Testing"));
-        _client = _factory.CreateClient();
-        _client.DefaultRequestHeaders.Add("X-API-KEY", ApiTestKey.ApiKey);
-    }
+        INSERT INTO Item_line (item_line_id, name, description)
+        VALUES (1, 'Test Line', 'Test description');
+        INSERT INTO Item_group (item_group_id, name, description)
+        VALUES (1, 'Test Group', 'Test description');
+        INSERT INTO Item_type (item_type_id, name, description)
+        VALUES (1, 'Test Type', 'Test description');
 
-    private void CreateTestDatabase()
-    {
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _dbPath,
-            ForeignKeys = true,
-            Pooling = false
-        }.ToString();
+        INSERT INTO Item (
+            item_id, code, description, barcode, model_number, commodity_code,
+            unit_weight, item_line_id, item_group_id, item_type_id,
+            min_purchase_quantity, case_size, packaging_type, order_multiple,
+            supplier_id, supplier_sku
+        )
+        VALUES (1, 'ITEM-1', 'Test Item', '123456789', 'MODEL-1', 123,
+            1.25, 1, 1, 1, 1, 1, 'Box', 1, 1, 'SUP-SKU-1');
 
-        using var connection = new SqliteConnection(connectionString);
-        connection.Open();
+        INSERT INTO Shipment (
+            shipment_id, order_id, reference, shipment_date,
+            shipment_type, shipment_status, carrier_name,
+            shipping_method, payment_type
+        )
+        VALUES (1, 1, 'SHIP001', '2026-01-15',
+            'Standard', 'Scheduled', 'Test Carrier', 'Standard', 'Manual');
 
-        connection.Execute("""
-            CREATE TABLE "Order" (
-                order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
+        INSERT INTO Shipment_item (shipment_item_id, shipment_id, item_id, amount)
+        VALUES (1, 1, 1, 2);
 
-            CREATE TABLE Item (
-                item_id INTEGER PRIMARY KEY AUTOINCREMENT
-            );
-
-            CREATE TABLE Shipment (
-                shipment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                order_id INTEGER NOT NULL REFERENCES "Order"(order_id),
-                reference TEXT NOT NULL,
-                shipment_date DATETIME NOT NULL,
-                shipment_type TEXT NOT NULL,
-                shipment_status TEXT NOT NULL,
-                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,                
-                carrier_name TEXT NOT NULL,
-                shipping_method TEXT NOT NULL,
-                payment_type TEXT NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-
-            CREATE TABLE Shipment_item (
-                shipment_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                shipment_id INTEGER NOT NULL
-                    REFERENCES Shipment(shipment_id),
-                item_id INTEGER NOT NULL REFERENCES Item(item_id),
-                amount INTEGER NOT NULL
-            );
-
-            CREATE TABLE Inventory (
-                inventory_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                item_id INTEGER NOT NULL REFERENCES Item(item_id),
-                location_id INTEGER NOT NULL,
-                quantity_on_hand INTEGER NOT NULL,
-                quantity_expected INTEGER NOT NULL,
-                quantity_ordered INTEGER NOT NULL,
-                quantity_allocated INTEGER NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-            """);
-
-        // Shipment 1 wordt gebruikt voor de GET- en 409-tests.
-        connection.Execute("""
-            INSERT INTO "Order" (order_id) VALUES (1), (2);
-            INSERT INTO Item (item_id) VALUES (1);
-
-            INSERT INTO Shipment (
-                shipment_id, order_id, reference, shipment_date,
-                shipment_type, shipment_status, carrier_name,
-                shipping_method, payment_type
-            )
-            VALUES (
-                1, 1, 'SHIP001', '2026-01-15',
-                'Standard', 'Scheduled', 'Test Carrier',
-                'Standard', 'Manual'
-            );
-
-            INSERT INTO Shipment_item (
-                shipment_item_id, shipment_id, item_id, amount
-            )
-            VALUES (1, 1, 1, 2);
-
-            INSERT INTO Inventory (
-                item_id, location_id, quantity_on_hand,
-                quantity_expected, quantity_ordered,
-                quantity_allocated
-            )
-            VALUES (1, 1, 10, 0, 2, 0);
-            """);
-    }
+        INSERT INTO Inventory (
+            item_id, location_id, quantity_on_hand, quantity_expected,
+            quantity_ordered, quantity_allocated
+        )
+        VALUES (1, 1, 10, 0, 2, 0);
+        """;
 
     private static ShipmentModel ValidShipment()
     {
@@ -411,19 +355,5 @@ public class ShipmentsApiTests : IDisposable
         Assert.Contains("Invalid shipment status", problem.Detail);
     }
 
-    public void Dispose()
-    {
-        _client.Dispose();
-        _factory.Dispose();
-
-        Environment.SetEnvironmentVariable(
-            "CARGOHUB_TEST_DB", _previousDbPath);
-
-        SqliteConnection.ClearAllPools();
-
-        if (File.Exists(_dbPath))
-            File.Delete(_dbPath);
-    }
-
-    
+    public void Dispose() => _context.Dispose();
 }

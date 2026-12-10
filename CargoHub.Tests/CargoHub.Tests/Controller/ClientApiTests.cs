@@ -1,134 +1,44 @@
 using System.Net;
 using System.Net.Http.Json;
 using Dapper;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Project.DataAccess;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 
 public class ClientsApiTests : IDisposable
 {
     private const string Url = "/api/v2/clients";
 
-    private readonly string _dbPath;
-    private readonly string? _previousDbPath;
-    private readonly WebApplicationFactory<Program> _factory;
-    private readonly HttpClient _client;
+    // Gebruik dezelfde database en API-initialisatie als de andere endpointtests.
+    private readonly ApiTestContext _context = new(
+        new[] { "clients" }, "CargoHub client API tests", SeedSql);
+    private HttpClient _client => _context.Client;
 
-    public ClientsApiTests()
-    {
-        _previousDbPath =
-            Environment.GetEnvironmentVariable("CARGOHUB_TEST_DB");
+    // Alleen de testdata is specifiek voor deze module. Het schema komt uit AccessTestDatabase.
+    private const string SeedSql = """
+        INSERT INTO Client (
+            client_id, name, address, city, zip_code, province, country,
+            contact_name, contact_phone, contact_email
+        )
+        VALUES (1, 'Bestaande Client', 'Teststraat 1', 'Rotterdam',
+            '3011 AA', 'Zuid-Holland', 'Netherlands', 'Test Persoon',
+            '0612345678', 'test@example.com');
 
-        _dbPath = Path.Combine(
-            Path.GetTempPath(),
-            $"cargohub-api-{Guid.NewGuid():N}.db"
-        );
+        INSERT INTO Warehouse (
+            warehouse_id, code, name, address, city, zip_code, province,
+            country, contact_name, contact_phone, contact_email
+        )
+        VALUES (1, 'WH-1', 'Test Warehouse', 'Teststraat 1', 'Rotterdam',
+            '3011 AA', 'Zuid-Holland', 'Netherlands', 'Test Persoon',
+            '0612345678', 'warehouse@example.com');
 
-        // Database maken voordat de API wordt gestart.
-        CreateTestDatabase();
-
-        Environment.SetEnvironmentVariable(
-            "CARGOHUB_TEST_DB", _dbPath);
-
-        UserAcces.CreateTable(_dbPath);
-        UserEndpointPermissionAcces.CreateTable(_dbPath);
-        ApiTestKey.Register("CargoHub client API tests", _dbPath)
-            .GetAwaiter()
-            .GetResult();
-        var userId = UserAcces.GetUserId(ApiTestKey.ApiKey, _dbPath)
-            .GetAwaiter()
-            .GetResult()!.Value;
-        foreach (var action in new[] { "get", "post", "put", "delete" })
-            UserEndpointPermissionAcces.Grant(userId, "clients", action)
-                .GetAwaiter()
-                .GetResult();
-
-        _factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-                builder.UseEnvironment("Testing"));
-        _client = _factory.CreateClient();
-        _client.DefaultRequestHeaders.Add("X-API-KEY", ApiTestKey.ApiKey);
-    }
-
-    private void CreateTestDatabase()
-    {
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _dbPath,
-            ForeignKeys = true,
-            Pooling = false
-        }.ToString();
-
-        using var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        connection.Execute("""
-            CREATE TABLE Client (
-                client_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                address TEXT NOT NULL,
-                city TEXT NOT NULL,
-                zip_code TEXT NOT NULL,
-                province TEXT NOT NULL,
-                country TEXT NOT NULL,
-                contact_name TEXT NOT NULL,
-                contact_phone TEXT NOT NULL,
-                contact_email TEXT NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-
-            CREATE TABLE "Order" (
-                order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                client_id INTEGER NOT NULL,
-                order_date DATETIME,
-                request_date DATETIME,
-                reference TEXT,
-                customer_po_number TEXT,
-                order_status TEXT,
-                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                shipping_notes TEXT,
-                warehouse_id INTEGER,
-                ship_to_client_id INTEGER,
-                bill_to_client_id INTEGER,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (client_id)
-                    REFERENCES Client(client_id)
-            );
-            """);
-
-        // Client 1 wordt gebruikt voor de GET- en 409-tests.
-        connection.Execute("""
-            INSERT INTO Client (
-                name, address, city, zip_code,
-                province, country, contact_name,
-                contact_phone, contact_email
-            )
-            VALUES (
-                'Bestaande Client', 'Teststraat 1',
-                'Rotterdam', '3011 AA',
-                'Zuid-Holland', 'Netherlands',
-                'Test Persoon', '0612345678',
-                'test@example.com'
-            );
-
-            INSERT INTO "Order" (
-                client_id, order_date, request_date,
-                reference, customer_po_number,
-                order_status, shipping_notes,
-                warehouse_id, ship_to_client_id,
-                bill_to_client_id
-            )
-            VALUES (
-                1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-                'REF001', 'PO001', 'Pending', '',
-                1, 1, 1
-            );
-            """);
-    }
+        INSERT INTO "Order" (
+            order_id, client_id, order_date, request_date, reference,
+            customer_po_number, order_status, shipping_notes,
+            warehouse_id, ship_to_client_id, bill_to_client_id
+        )
+        VALUES (1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+            'REF001', 'PO001', 'Pending', '', 1, 1, 1);
+        """;
 
     private static ClientModel ValidClient()
     {
@@ -395,12 +305,7 @@ public class ClientsApiTests : IDisposable
     [Fact]
     public async Task GetOrders_PaginationReturnsNonOverlappingPages()
     {
-        using (var connection = new SqliteConnection(
-                   new SqliteConnectionStringBuilder
-                   {
-                       DataSource = _dbPath,
-                       Pooling = false
-                   }.ToString()))
+        using (var connection = DatabaseConnection.CreateConnection(_context.Database.Path))
         {
             await connection.OpenAsync();
 
@@ -531,17 +436,5 @@ public class ClientsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
     }
 
-    public void Dispose()
-    {
-        _client.Dispose();
-        _factory.Dispose();
-
-        Environment.SetEnvironmentVariable(
-            "CARGOHUB_TEST_DB", _previousDbPath);
-
-        SqliteConnection.ClearAllPools();
-
-        if (File.Exists(_dbPath))
-            File.Delete(_dbPath);
-    }
+    public void Dispose() => _context.Dispose();
 }
