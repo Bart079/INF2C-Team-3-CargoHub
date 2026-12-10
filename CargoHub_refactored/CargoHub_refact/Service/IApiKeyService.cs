@@ -1,6 +1,6 @@
 public interface IApiKeyService
 {
-    Task<ApiKeyIdentity?> GetIdentityAsync(string apiKey);
+    Task<ApiKeyIdentityModel?> GetIdentityAsync(string apiKey);
 
     Task<bool> HasPermissionAsync(
         int userId,
