@@ -10,6 +10,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     AccountPermissionsMigration.Run();
     ApiKeyEndpointPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();
+    RateLimitConfigurationMigration.Run();
 }
 
 builder.Services.AddControllers();
@@ -54,6 +55,7 @@ builder.Services.AddSwaggerGen(options =>
 
 // Services
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IRateLimitConfigurationManagementService, RateLimitConfigurationManagementService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
@@ -130,6 +132,9 @@ builder.Services.AddHostedService<PerformanceNotificationService>(
     provider => provider.GetRequiredService<PerformanceNotificationService>());
 
 var app = builder.Build();
+// Laad opgeslagen configuraties voor de eerste request. Bestaande tests gebruiken eigen databases.
+if (!app.Environment.IsEnvironment("Testing"))
+    await app.Services.GetRequiredService<RateLimitConfigurationService>().InitializeAsync();
 // Performance logging middleware
 app.UseMiddleware<PerformanceMiddleware>();
 
