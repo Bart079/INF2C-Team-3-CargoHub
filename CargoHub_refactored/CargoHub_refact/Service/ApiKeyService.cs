@@ -24,12 +24,20 @@ public class ApiKeyService : IApiKeyService
             account?.Role);
     }
 
-    public Task<bool> HasPermissionAsync(
+    public async Task<bool> HasPermissionAsync(
         int userId,
         string resource,
-        string action) =>
-        UserEndpointPermissionAcces.HasPermission(
+        string action)
+    {
+        if (await UserEndpointPermissionAcces.HasPermission(
+                userId,
+                resource,
+                action))
+            return true;
+
+        return await ApiKeyProfileAcces.HasPermission(
             userId,
             resource,
             action);
+    }
 }

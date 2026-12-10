@@ -11,6 +11,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     ApiKeyEndpointPermissionsMigration.Run();
     ApiKeyCreationPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();
+    ApiKeyManagementMigration.Run();
 }
 
 builder.Services.AddControllers();
@@ -57,6 +58,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IApiKeyManagementService, ApiKeyManagementService>();
+builder.Services.AddScoped<IApiKeyProfileService, ApiKeyProfileService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();

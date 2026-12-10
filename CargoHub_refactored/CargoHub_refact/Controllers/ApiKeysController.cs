@@ -16,15 +16,40 @@ public class ApiKeysController : ControllerBase
 
     [HttpPost]
     public async Task<IActionResult> Create(
-        [FromBody] CreateApiKeyRequestModel? request,
-        CancellationToken cancellationToken)
+        [FromBody] CreateApiKeyRequestModel? request)
     {
         var created = await _apiKeyManagementService.CreateAsync(
-            request,
-            cancellationToken);
-        if (created is null)
-            return NotFound();
+            request);
 
         return CreatedAtAction(nameof(Create), created);
+    }
+
+    [HttpPost("{id:int}/permissions")]
+    public async Task<IActionResult> AddPermission(
+        int id,
+        [FromBody] AddApiKeyPermissionRequestModel? request)
+    {
+        var permission = await _apiKeyManagementService.AddPermissionAsync(
+            id,
+            request);
+
+        return Ok(permission);
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var deleted = await _apiKeyManagementService.DeleteAsync(id);
+        if (!deleted)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Not Found",
+                Detail = $"API key with ID {id} was not found or has already been revoked."
+            });
+        }
+
+        return Ok();
     }
 }

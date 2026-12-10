@@ -6,7 +6,20 @@ public class ApiKeyManagementServiceTests
     public async Task CreateAsync_WithNullRequest_ThrowsArgumentNullException()
     {
         await Assert.ThrowsAsync<ArgumentNullException>(
-            () => _service.CreateAsync(null, CancellationToken.None));
+            () => _service.CreateAsync(null));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithInvalidAccountId_ThrowsArgumentException()
+    {
+        var request = new CreateApiKeyRequestModel
+        {
+            AccountId = 0,
+            AppName = "Test integration"
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync(request));
     }
 
     [Theory]
@@ -18,12 +31,11 @@ public class ApiKeyManagementServiceTests
         var request = new CreateApiKeyRequestModel
         {
             AccountId = 1,
-            AppName = appName,
-            Permissions = [ValidPermission()]
+            AppName = appName
         };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
+            () => _service.CreateAsync(request));
     }
 
     [Fact]
@@ -32,169 +44,85 @@ public class ApiKeyManagementServiceTests
         var request = new CreateApiKeyRequestModel
         {
             AccountId = 1,
-            AppName = new string('a', 101),
-            Permissions = [ValidPermission()]
+            AppName = new string('a', 101)
         };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
+            () => _service.CreateAsync(request));
     }
 
     [Fact]
-    public async Task CreateAsync_WithoutPermissionList_ThrowsArgumentException()
+    public async Task AddPermissionAsync_WithUnsupportedAction_ThrowsArgumentException()
     {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions = null
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithoutPermissions_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions = []
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithUnsupportedAction_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions =
-            [
-                new CreateApiKeyPermissionRequestModel
-                {
-                    Resource = "items",
-                    Action = "execute"
-                }
-            ]
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithNullPermission_ThrowsArgumentNullException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions = [null]
-        };
-
-        await Assert.ThrowsAsync<ArgumentNullException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithoutResource_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions =
-            [
-                new CreateApiKeyPermissionRequestModel
-                {
-                    Resource = null,
-                    Action = "get"
-                }
-            ]
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithoutAction_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions =
-            [
-                new CreateApiKeyPermissionRequestModel
-                {
-                    Resource = "items",
-                    Action = null
-                }
-            ]
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithUnknownResource_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 1,
-            AppName = "Test integration",
-            Permissions =
-            [
-                new CreateApiKeyPermissionRequestModel
-                {
-                    Resource = "unknown_resource",
-                    Action = "get"
-                }
-            ]
-        };
-
-        var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-
-        Assert.Contains("Supported resources are:", exception.Message);
-        Assert.Contains("items", exception.Message);
-        Assert.Contains("orders", exception.Message);
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithInvalidAccountId_ThrowsArgumentException()
-    {
-        var request = new CreateApiKeyRequestModel
-        {
-            AccountId = 0,
-            AppName = "Test integration",
-            Permissions =
-            [
-                new CreateApiKeyPermissionRequestModel
-                {
-                    Resource = "items",
-                    Action = "get"
-                }
-            ]
-        };
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(request, CancellationToken.None));
-    }
-
-    private static CreateApiKeyPermissionRequestModel ValidPermission() =>
-        new()
+        var request = new AddApiKeyPermissionRequestModel
         {
             Resource = "items",
+            Action = "execute"
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddPermissionAsync(1, request));
+    }
+
+    [Fact]
+    public async Task AddPermissionAsync_WithNullRequest_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            () => _service.AddPermissionAsync(1, null));
+    }
+
+    [Fact]
+    public async Task AddPermissionAsync_WithInvalidId_ThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => _service.AddPermissionAsync(
+                0,
+                new AddApiKeyPermissionRequestModel
+                {
+                    Resource = "items",
+                    Action = "get"
+                }));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AddPermissionAsync_WithoutResource_ThrowsArgumentException(
+        string? resource)
+    {
+        var request = new AddApiKeyPermissionRequestModel
+        {
+            Resource = resource,
             Action = "get"
         };
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddPermissionAsync(1, request));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AddPermissionAsync_WithoutAction_ThrowsArgumentException(
+        string? action)
+    {
+        var request = new AddApiKeyPermissionRequestModel
+        {
+            Resource = "items",
+            Action = action
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddPermissionAsync(1, request));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WithInvalidUserId_ReturnsFalse()
+    {
+        var result = await _service.DeleteAsync(0);
+
+        Assert.False(result);
+    }
 }

@@ -14,7 +14,9 @@ public static class UserAcces
                 user_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 api_key_hash TEXT NOT NULL UNIQUE,
                 app_name TEXT NOT NULL,
-                account_id INTEGER NOT NULL REFERENCES Account(account_id)
+                account_id INTEGER NOT NULL REFERENCES Account(account_id),
+                status TEXT NOT NULL DEFAULT 'existing'
+                    CHECK (status IN ('existing', 'deleted'))
             );";
 
         using var connection = DatabaseConnection.CreateConnection(path);
@@ -24,7 +26,10 @@ public static class UserAcces
 
     public static void DropTable(string? path = null)
     {
-        string sql = $"DROP TABLE IF EXISTS {_Table}";
+        string sql = """
+            DROP TABLE IF EXISTS UserApiKeyStatus;
+            DROP TABLE IF EXISTS User;
+            """;
         using (var connection = DatabaseConnection.CreateConnection(path))
         {
             connection.Open();
@@ -46,7 +51,8 @@ public static class UserAcces
                 user_id AS ID,
                 api_key_hash AS Api_Key_Hash,
                 app_name AS App_Name,
-                account_id AS AccountId
+                account_id AS AccountId,
+                status AS Status
             FROM User;";
 
         using var connection = DatabaseConnection.CreateConnection(path);
@@ -61,7 +67,8 @@ public static class UserAcces
                 user_id AS ID,
                 api_key_hash AS Api_Key_Hash,
                 app_name AS App_Name,
-                account_id AS AccountId
+                account_id AS AccountId,
+                status AS Status
             FROM User
             WHERE user_id = @id;";
 
@@ -108,14 +115,19 @@ public static class UserAcces
             SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
 
         const string sql = @"
-            INSERT INTO User (api_key_hash, app_name, account_id)
-            VALUES (@ApiKeyHash, @AppName, @AccountId);";
+            INSERT INTO User (api_key_hash, app_name, account_id, status)
+            VALUES (@ApiKeyHash, @AppName, @AccountId, 'existing');
+            SELECT last_insert_rowid();";
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        await connection.ExecuteAsync(
-            sql,
-            new { ApiKeyHash = apiKeyHash, AppName = appName, AccountId = accountId });
+        using var transaction = await connection.BeginTransactionAsync();
+        var userId = await connection.QuerySingleAsync<int>(
+            new CommandDefinition(
+                sql,
+                new { ApiKeyHash = apiKeyHash, AppName = appName, AccountId = accountId },
+                transaction));
+        await transaction.CommitAsync();
     }
 
     public static async Task<bool> IsValid(string apiKey, string? path = null)
@@ -123,7 +135,9 @@ public static class UserAcces
         return await GetUserId(apiKey, path) is not null;
     }
 
-    public static async Task<int?> GetUserId(string apiKey, string? path = null)
+    public static async Task<int?> GetUserId(
+        string apiKey,
+        string? path = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             return null;
@@ -133,13 +147,49 @@ public static class UserAcces
         const string sql = @"
             SELECT user_id
             FROM User
-                WHERE api_key_hash = @ApiKeyHash
+            WHERE api_key_hash = @ApiKeyHash
+                AND status = 'existing'
             LIMIT 1;";
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
         return await connection.QuerySingleOrDefaultAsync<int?>(
             sql, new { ApiKeyHash = apiKeyHash });
+    }
+
+    public static async Task<bool> SoftDelete(
+        int userId,
+        string? path = null)
+    {
+        const string sql = """
+            UPDATE User
+            SET status = 'deleted'
+            WHERE user_id = @UserId
+                AND status = 'existing';
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        var rowsAffected = await connection.ExecuteAsync(sql, new { UserId = userId });
+        return rowsAffected > 0;
+    }
+
+    public static async Task<bool> IsActive(
+        int userId,
+        string? path = null)
+    {
+        const string sql = """
+            SELECT EXISTS(
+                SELECT 1
+                FROM User
+                WHERE user_id = @UserId
+                    AND status = 'existing'
+            );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        return await connection.QuerySingleAsync<bool>(sql, new { UserId = userId });
     }
 
     public static async Task<int?> GetAccountId(string apiKey, string? path = null)

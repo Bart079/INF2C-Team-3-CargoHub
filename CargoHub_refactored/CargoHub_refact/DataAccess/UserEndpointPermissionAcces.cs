@@ -57,7 +57,46 @@ public static class UserEndpointPermissionAcces
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        await connection.ExecuteAsync(sql, new { UserId = userId, Resource = resource, Action = action });
+        await connection.ExecuteAsync(
+            sql,
+            new { UserId = userId, Resource = resource, Action = action });
+    }
+
+    public static async Task<bool> GrantIfMissing(
+        int userId,
+        string resource,
+        string action,
+        string? path = null)
+    {
+        if (string.IsNullOrWhiteSpace(resource))
+            throw new ArgumentException("A resource is required.", nameof(resource));
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("An action is required.", nameof(action));
+
+        const string sql = """
+            INSERT INTO UserEndpointPermissions (user_id, resource, action)
+            SELECT @UserId, @Resource, @Action
+            WHERE EXISTS (
+                SELECT 1
+                FROM User
+                WHERE user_id = @UserId
+                    AND status = 'existing'
+            )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM UserEndpointPermissions
+                    WHERE user_id = @UserId
+                        AND resource = @Resource
+                        AND action = @Action
+                );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        var rowsAffected = await connection.ExecuteAsync(
+            sql,
+            new { UserId = userId, Resource = resource, Action = action });
+        return rowsAffected > 0;
     }
 
     public static async Task<bool> HasPermission(

@@ -25,6 +25,7 @@ public sealed class AccessTestDatabase : IDisposable
         WarehouseAcces.CreateTable(Path);
         UserAcces.CreateTable(Path);
         UserEndpointPermissionAcces.CreateTable(Path);
+        ApiKeyProfileAcces.CreateTable(Path);
         LocationAcces.CreateTable(Path);
         Item_groupAcces.CreateTable(Path);
         Item_lineAcces.CreateTable(Path);
