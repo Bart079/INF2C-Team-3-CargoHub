@@ -22,6 +22,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 detail = exception.Message;
                 break;
 
+            case RateLimitConfigurationConflictException:
+                statusCode = StatusCodes.Status409Conflict;
+                title = "Conflict";
+                detail = exception.Message;
+                break;
+
             case KeyNotFoundException:
                 statusCode = StatusCodes.Status404NotFound;
                 title = "Not Found";

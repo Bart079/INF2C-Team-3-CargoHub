@@ -19,14 +19,15 @@ public static class RateLimitingExtensions
                 "Invalid rate limiting configuration.")
             .ValidateOnStart();
 
-        services.AddSingleton<IRateLimitConfigurationService,
-            RateLimitConfigurationService>();
+        services.AddSingleton<RateLimitConfigurationService>();
+        services.AddSingleton<IRateLimitConfigurationService>(provider =>
+            provider.GetRequiredService<RateLimitConfigurationService>());
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.GlobalLimiter = PartitionedRateLimiter.Create<
-                HttpContext, (int UserId, string Method, string Route)>(CreatePartition);
+                HttpContext, (int UserId, string Method, string Route, long Revision)>(CreatePartition);
 
             options.OnRejected = async (rejection, cancellationToken) =>
             {
@@ -59,7 +60,7 @@ public static class RateLimitingExtensions
         return services;
     }
 
-    private static RateLimitPartition<(int UserId, string Method, string Route)>
+    private static RateLimitPartition<(int UserId, string Method, string Route, long Revision)>
         CreatePartition(HttpContext context)
     {
         var userId = ApiRequestIdentity.GetUserId(context);
@@ -71,7 +72,7 @@ public static class RateLimitingExtensions
             endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is null ||
             endpoint.RoutePattern.RawText is not string route)
         {
-            return RateLimitPartition.GetNoLimiter((0, string.Empty, string.Empty));
+            return RateLimitPartition.GetNoLimiter((0, string.Empty, string.Empty, 0L));
         }
 
         string method = context.Request.Method.ToUpperInvariant();
@@ -80,11 +81,11 @@ public static class RateLimitingExtensions
 
         var configuration = context.RequestServices
             .GetRequiredService<IRateLimitConfigurationService>();
-        var settings = configuration.GetOptions(method, route);
+        var (settings, revision) = configuration.GetActiveOptions(userId.Value, method, route);
 
         // Iedere API-key en endpointcombinatie krijgt een eigen teller.
         return RateLimitPartition.GetSlidingWindowLimiter(
-            (userId.Value, method, route),
+            (userId.Value, method, route, revision),
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = settings.PermitLimit,
