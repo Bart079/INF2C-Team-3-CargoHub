@@ -68,6 +68,65 @@ public class ItemTypeApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_SameName_Returns204AndUpdatesDescription()
+    {
+        var existing = await _context.Database.CreateItemType();
+        var originalName = existing.Name;
+        existing.Description = "Updated description only";
+
+        var response = await _context.Client.PutAsJsonAsync(
+            $"{Url}/{existing.ID}", existing);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var updated = await _context.Client.GetFromJsonAsync<ItemTypeModel>(
+            $"{Url}/{existing.ID}");
+        Assert.NotNull(updated);
+        Assert.Equal(originalName, updated.Name);
+        Assert.Equal("Updated description only", updated.Description);
+    }
+
+    [Fact]
+    public async Task Update_DuplicateName_Returns400AndPreservesExistingRecord()
+    {
+        var existing = await _context.Database.CreateItemType();
+        var other = await _context.Database.CreateItemType();
+        var originalName = existing.Name;
+        var originalDescription = existing.Description;
+        existing.Name = other.Name;
+        existing.Description = "Should not be saved";
+
+        var response = await _context.Client.PutAsJsonAsync(
+            $"{Url}/{existing.ID}", existing);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var persisted = await _context.Client.GetFromJsonAsync<ItemTypeModel>(
+            $"{Url}/{existing.ID}");
+        Assert.NotNull(persisted);
+        Assert.Equal(originalName, persisted.Name);
+        Assert.Equal(originalDescription, persisted.Description);
+    }
+
+    [Fact]
+    public async Task Create_DuplicateName_Returns400AndPreservesExistingRecord()
+    {
+        var existing = await _context.Database.CreateItemType();
+        var duplicate = ValidItemType();
+        duplicate.Name = existing.Name;
+
+        var response = await _context.Client.PostAsJsonAsync(Url, duplicate);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var getResponse = await _context.Client.GetAsync(Url);
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        var result = await getResponse.Content
+            .ReadFromJsonAsync<PaginationResponse<ItemTypeModel>>();
+        Assert.NotNull(result);
+        var persisted = Assert.Single(result.Items, item => item.Name == existing.Name);
+        Assert.Equal(existing.ID, persisted.ID);
+        Assert.Equal(existing.Description, persisted.Description);
+    }
+
+    [Fact]
     public async Task Update_Unknown_Returns404()
     {
         var response = await _context.Client.PutAsJsonAsync(

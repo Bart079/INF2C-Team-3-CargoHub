@@ -2,15 +2,15 @@ using Project.DataAccess;
 
 public class ItemTypeService : IItemTypeService
 {
-    private void ValidateItemType(ItemTypeModel model)
+    private void ValidateItemType(ItemTypeModel model, int? excludeId = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Name);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Description);
 
-        // Controleer of de naam een bestaande ItemType is
-        if (Item_typeAcces.ValidatedByName(model.Name))
-            throw new ArgumentException("Invalid type name.", nameof(model.Name));
+        // Bij een update telt het huidige record niet mee als duplicaat.
+        if (Item_typeAcces.ValidatedByName(model.Name, excludeId))
+            throw new ArgumentException("Item type name already exists.", nameof(model.Name));
     }
     public async Task<PaginationResponse<ItemTypeModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
@@ -37,7 +37,7 @@ public class ItemTypeService : IItemTypeService
         if (id <= 0)
         return false;
 
-        ValidateItemType(model);
+        ValidateItemType(model, id);
 
         return await Item_typeAcces.Update(id,model);
     }

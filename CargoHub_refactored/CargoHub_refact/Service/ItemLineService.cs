@@ -39,7 +39,7 @@ public class ItemLineService : IItemLineService
         if (id <= 0)
         return false;
 
-        ValidateItemLine(model);
+        ValidateItemLine(model, id);
         return await Item_lineAcces.Update(id,model);
     }
 
