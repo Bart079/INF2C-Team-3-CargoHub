@@ -62,21 +62,21 @@ public sealed class AccessAuditsApiTests : IDisposable
         var to = new DateTimeOffset(
             2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        await accessLogService.LogAsync(new AccessLogEntry
+        await accessLogService.LogAsync(new AccessLogEntryModel
         {
             Endpoint = "/api/v2/items",
             Account = _accountId,
             Role = "admin",
             Timestamp = from.AddDays(1)
         });
-        await accessLogService.LogAsync(new AccessLogEntry
+        await accessLogService.LogAsync(new AccessLogEntryModel
         {
             Endpoint = "/api/v2/items",
             Account = _accountId,
             Role = "admin",
             Timestamp = from.AddDays(2)
         });
-        await accessLogService.LogAsync(new AccessLogEntry
+        await accessLogService.LogAsync(new AccessLogEntryModel
         {
             Endpoint = "/api/v2/clients",
             Account = _accountId + 1,
@@ -91,7 +91,7 @@ public sealed class AccessAuditsApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var entries =
-            await response.Content.ReadFromJsonAsync<List<AccessLogEntry>>();
+            await response.Content.ReadFromJsonAsync<List<AccessLogEntryModel>>();
         Assert.NotNull(entries);
         Assert.Equal(3, entries.Count);
         Assert.Equal(
@@ -174,14 +174,14 @@ public sealed class AccessAuditsApiTests : IDisposable
         }
     }
 
-    private async Task<List<AccessLogEntry>> WaitForAuditEntriesAsync(
+    private async Task<List<AccessLogEntryModel>> WaitForAuditEntriesAsync(
         int expectedCount)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
 
         while (DateTime.UtcNow < deadline)
         {
-            var entries = new List<AccessLogEntry>();
+            var entries = new List<AccessLogEntryModel>();
 
             if (Directory.Exists(_logDirectory))
             {
@@ -195,7 +195,7 @@ public sealed class AccessAuditsApiTests : IDisposable
                         if (!string.IsNullOrWhiteSpace(line))
                         {
                             var entry = JsonSerializer
-                                .Deserialize<AccessLogEntry>(line);
+                                .Deserialize<AccessLogEntryModel>(line);
                             Assert.NotNull(entry);
                             entries.Add(entry!);
                         }

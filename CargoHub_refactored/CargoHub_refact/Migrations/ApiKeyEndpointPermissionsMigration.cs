@@ -251,9 +251,9 @@ public static class ApiKeyEndpointPermissionsMigration
         command.ExecuteNonQuery();
     }
 
-    private sealed record ApiKeyUser(int UserId, int AccountId);
+    private record ApiKeyUser(int UserId, int AccountId);
 
-    private sealed record AccountPermission(
+    private record AccountPermission(
         int Id,
         int AccountId,
         string Resource,

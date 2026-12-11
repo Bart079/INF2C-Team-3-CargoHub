@@ -28,6 +28,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 detail = exception.Message;
                 break;
 
+            case UnauthorizedAccessException:
+                statusCode = StatusCodes.Status403Forbidden;
+                title = "Forbidden";
+                detail = exception.Message;
+                break;
+
             case KeyNotFoundException:
                 statusCode = StatusCodes.Status404NotFound;
                 title = "Not Found";

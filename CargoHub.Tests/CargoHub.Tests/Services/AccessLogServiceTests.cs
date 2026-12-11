@@ -13,7 +13,7 @@ public sealed class AccessLogServiceTests : IDisposable
     public async Task LogAsync_WritesExpectedDailyJsonLines()
     {
         var service = CreateService();
-        var entry = new AccessLogEntry
+        var entry = new AccessLogEntryModel
         {
             Endpoint = "/example/id",
             Account = 42,
@@ -74,7 +74,7 @@ public sealed class AccessLogServiceTests : IDisposable
             entries.Select(entry => entry.Account));
     }
 
-    private static AccessLogEntry CreateEntry(
+    private static AccessLogEntryModel CreateEntry(
         string endpoint,
         int account,
         DateTimeOffset timestamp) =>

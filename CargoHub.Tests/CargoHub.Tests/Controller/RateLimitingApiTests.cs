@@ -320,8 +320,8 @@ public class RateLimitingApiTests : IDisposable
 
     private sealed class NoOpAccessLog : IAccessLogService
     {
-        public Task LogAsync(AccessLogEntry entry) => Task.CompletedTask;
-        public Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(DateTimeOffset from, DateTimeOffset to)
-            => Task.FromResult<IReadOnlyList<AccessLogEntry>>(Array.Empty<AccessLogEntry>());
+        public Task LogAsync(AccessLogEntryModel entry) => Task.CompletedTask;
+        public Task<IReadOnlyList<AccessLogEntryModel>> GetAuditEntriesAsync(DateTimeOffset from, DateTimeOffset to)
+            => Task.FromResult<IReadOnlyList<AccessLogEntryModel>>(Array.Empty<AccessLogEntryModel>());
     }
 }

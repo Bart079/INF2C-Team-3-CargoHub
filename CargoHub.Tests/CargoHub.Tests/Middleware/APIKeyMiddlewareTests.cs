@@ -31,8 +31,7 @@ public class APIKeyMiddlewareTests : IDisposable
     [Fact]
     public async Task InvokeAsync_UserWithEndpointPermission_CallsNext()
     {
-        UserAcces.CreateTable(_database.Path);
-        UserEndpointPermissionAcces.CreateTable(_database.Path);
+        CreatePermissionSchema();
         var account = await _database.CreateAccount();
         var apiKey = await UserAcces.Create(
             "Allowed app", account.AccountId, _database.Path);
@@ -61,8 +60,7 @@ public class APIKeyMiddlewareTests : IDisposable
     [Fact]
     public async Task InvokeAsync_UserWithoutEndpointPermission_ReturnsForbidden()
     {
-        UserAcces.CreateTable(_database.Path);
-        UserEndpointPermissionAcces.CreateTable(_database.Path);
+        CreatePermissionSchema();
         var account = await _database.CreateAccount();
         var apiKey = await UserAcces.Create(
             "Restricted app", account.AccountId, _database.Path);
@@ -103,8 +101,7 @@ public class APIKeyMiddlewareTests : IDisposable
     [Fact]
     public async Task InvokeAsync_AnotherApiKeyForSameAccount_DoesNotInheritPermission()
     {
-        UserAcces.CreateTable(_database.Path);
-        UserEndpointPermissionAcces.CreateTable(_database.Path);
+        CreatePermissionSchema();
         var account = await _database.CreateAccount();
         var grantingApiKey = await UserAcces.Create(
             "First app", account.AccountId, _database.Path);
@@ -186,6 +183,14 @@ public class APIKeyMiddlewareTests : IDisposable
                 new RequirePermissionAttribute(resource)),
             "test endpoint"));
         return context;
+    }
+
+    private void CreatePermissionSchema()
+    {
+        AccountAcces.CreateTable(_database.Path);
+        UserAcces.CreateTable(_database.Path);
+        UserEndpointPermissionAcces.CreateTable(_database.Path);
+        ApiKeyProfileAcces.CreateTable(_database.Path);
     }
 
     public void Dispose() => _database.Dispose();
