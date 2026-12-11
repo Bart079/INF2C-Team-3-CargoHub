@@ -28,17 +28,53 @@ public static class ApiKeyProfileAcces
     public static async Task<IReadOnlyList<ApiKeyProfileModel>> GetAll()
     {
         const string sql = """
-            SELECT app_name AS AppName
-            FROM ApiKeyProfiles
-            ORDER BY app_name;
+            SELECT
+                profiles.app_name AS AppName,
+                permissions.resource AS Resource,
+                permissions.action AS Action
+            FROM ApiKeyProfiles profiles
+            LEFT JOIN ApiKeyProfilePermissions permissions
+                ON permissions.app_name = profiles.app_name COLLATE NOCASE
+            ORDER BY profiles.app_name, permissions.resource, permissions.action;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        var profiles = (await connection.QueryAsync<ApiKeyProfileModel>(sql)).ToList();
+        var profiles = new List<ApiKeyProfileModel>();
+        var profilesByName = new Dictionary<
+            string,
+            (ApiKeyProfileModel Profile, List<CreateApiKeyPermissionResponseModel> Permissions)>(
+                StringComparer.OrdinalIgnoreCase);
+
+        await connection.QueryAsync<
+            ApiKeyProfileModel,
+            ProfilePermissionRow,
+            ApiKeyProfileModel>(
+            sql,
+            (profile, permission) =>
+            {
+                if (!profilesByName.TryGetValue(profile.AppName, out var entry))
+                {
+                    entry = (profile, new List<CreateApiKeyPermissionResponseModel>());
+                    profilesByName.Add(profile.AppName, entry);
+                    profiles.Add(profile);
+                }
+
+                if (permission?.Resource is not null && permission.Action is not null)
+                {
+                    entry.Permissions.Add(
+                        new CreateApiKeyPermissionResponseModel(
+                            permission.Resource,
+                            permission.Action));
+                }
+
+                return entry.Profile;
+            },
+            splitOn: "Resource");
+
         foreach (var profile in profiles)
         {
-            profile.Permissions = await GetPermissions(connection, profile.AppName);
+            profile.Permissions = profilesByName[profile.AppName].Permissions;
         }
 
         return profiles;
@@ -64,7 +100,7 @@ public static class ApiKeyProfileAcces
         return profile;
     }
 
-    public static async Task<bool> HasPermission(
+    public static async Task<bool> HasEffectivePermission(
         int userId,
         string resource,
         string action,
@@ -72,21 +108,15 @@ public static class ApiKeyProfileAcces
     {
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        var profileTablesExist = await connection.ExecuteScalarAsync<bool>(
-            """
-            SELECT EXISTS(
-                SELECT 1
-                FROM sqlite_master
-                WHERE type = 'table'
-                    AND name = 'ApiKeyProfilePermissions'
-            );
-            """);
-        if (!profileTablesExist)
-            return false;
-
         return await connection.QuerySingleAsync<bool>(
             """
             SELECT EXISTS(
+                SELECT 1
+                FROM UserEndpointPermissions
+                WHERE user_id = @UserId
+                    AND resource = @Resource
+                    AND action = @Action
+                UNION ALL
                 SELECT 1
                 FROM User u
                 JOIN ApiKeyProfilePermissions p
@@ -203,5 +233,12 @@ public static class ApiKeyProfileAcces
         return (await connection.QueryAsync<CreateApiKeyPermissionResponseModel>(
             sql,
             new { AppName = appName })).ToList();
+    }
+
+    private sealed class ProfilePermissionRow
+    {
+        public string? Resource { get; set; }
+
+        public string? Action { get; set; }
     }
 }

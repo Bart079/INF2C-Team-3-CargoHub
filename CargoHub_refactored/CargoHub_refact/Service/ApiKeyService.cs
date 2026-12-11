@@ -28,16 +28,8 @@ public class ApiKeyService : IApiKeyService
         int userId,
         string resource,
         string action)
-    {
-        if (await UserEndpointPermissionAcces.HasPermission(
-                userId,
-                resource,
-                action))
-            return true;
-
-        return await ApiKeyProfileAcces.HasPermission(
+        => await ApiKeyProfileAcces.HasEffectivePermission(
             userId,
             resource,
             action);
-    }
 }

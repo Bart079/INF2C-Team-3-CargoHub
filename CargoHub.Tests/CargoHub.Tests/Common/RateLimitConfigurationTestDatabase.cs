@@ -12,6 +12,7 @@ internal sealed class RateLimitConfigurationTestDatabase : IDisposable
         AccountAcces.CreateTable(Path);
         UserAcces.CreateTable(Path);
         UserEndpointPermissionAcces.CreateTable(Path);
+        ApiKeyProfileAcces.CreateTable(Path);
         ClientAcces.CreateTable(Path);
         if (migrate)
             RateLimitConfigurationMigration.Run(Path);
