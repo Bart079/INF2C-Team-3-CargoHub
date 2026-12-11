@@ -276,5 +276,31 @@ public class ItemApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
     }
 
+    [Theory]
+    [InlineData(nameof(ItemModel.Min_Purchase_Quantity))]
+    [InlineData(nameof(ItemModel.Case_Size))]
+    [InlineData(nameof(ItemModel.Order_Multiple))]
+    [InlineData(nameof(ItemModel.Item_Line_ID))]
+    [InlineData(nameof(ItemModel.Item_Group_ID))]
+    public async Task CreateAndUpdate_ZeroRequiredNumber_Returns400(string property)
+    {
+        var item = await _context.Database.CreateItem();
+        switch (property)
+        {
+            case nameof(ItemModel.Min_Purchase_Quantity): item.Min_Purchase_Quantity = 0; break;
+            case nameof(ItemModel.Case_Size): item.Case_Size = 0; break;
+            case nameof(ItemModel.Order_Multiple): item.Order_Multiple = 0; break;
+            case nameof(ItemModel.Item_Line_ID): item.Item_Line_ID = 0; break;
+            case nameof(ItemModel.Item_Group_ID): item.Item_Group_ID = 0; break;
+            default: throw new ArgumentOutOfRangeException(nameof(property));
+        }
+
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{item.ID}", item);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        item.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
 }

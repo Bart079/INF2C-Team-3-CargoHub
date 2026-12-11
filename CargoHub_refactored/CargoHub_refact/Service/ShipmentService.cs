@@ -143,6 +143,7 @@ public class ShipmentService : IShipmentService
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Amount);
         }
 
+        // behoudt de laatste hoeveelheid voor elk item-ID, zodat duplicaten worden genegeerd
         var newAmounts = itemsList
             .GroupBy(item => item.Item_ID)
             .ToDictionary(group => group.Key, group => group.Last().Amount);
@@ -156,7 +157,7 @@ public class ShipmentService : IShipmentService
         var currentItems = await Shipment_itemAcces.GetItemsByShipmentId(id);
         var currentAmounts = currentItems.Items
             .GroupBy(item => item.Item_ID)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Amount));
         var deltas = currentAmounts.Keys
             .Union(newAmounts.Keys)
             .Select(itemId => new
@@ -178,9 +179,15 @@ public class ShipmentService : IShipmentService
 
         foreach (var inventory in inventoriesToUpdate)
         {
-            inventory.Quantity_Ordered = Math.Max(
-                0,
+            var quantityOrdered = Math.Max(
+                0L,
                 inventory.Quantity_Ordered + deltas[inventory.Item_ID]);
+
+            if (quantityOrdered > int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(items),
+                    "The resulting ordered quantity exceeds the supported range.");
+
+            inventory.Quantity_Ordered = (int)quantityOrdered;
         }
 
         if (!await InventoryAcces.UpdateOrderedQuantities(inventoriesToUpdate))

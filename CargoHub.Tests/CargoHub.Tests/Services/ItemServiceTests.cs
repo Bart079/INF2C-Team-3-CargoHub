@@ -56,6 +56,8 @@ public class ItemServiceTests
     [Theory]
     [InlineData(nameof(ItemModel.Commodity_Code))]
     [InlineData(nameof(ItemModel.Unit_Weight))]
+    [InlineData(nameof(ItemModel.Item_Line_ID))]
+    [InlineData(nameof(ItemModel.Item_Group_ID))]
     [InlineData(nameof(ItemModel.Item_Type_ID))]
     [InlineData(nameof(ItemModel.Min_Purchase_Quantity))]
     [InlineData(nameof(ItemModel.Case_Size))]
@@ -73,6 +75,12 @@ public class ItemServiceTests
                 break;
             case nameof(ItemModel.Unit_Weight):
                 item.Unit_Weight = -1;
+                break;
+            case nameof(ItemModel.Item_Line_ID):
+                item.Item_Line_ID = -1;
+                break;
+            case nameof(ItemModel.Item_Group_ID):
+                item.Item_Group_ID = -1;
                 break;
             case nameof(ItemModel.Item_Type_ID):
                 item.Item_Type_ID = -1;
@@ -105,6 +113,33 @@ public class ItemServiceTests
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => _service.CreateAsync(item));
+    }
+
+    [Theory]
+    [InlineData(nameof(ItemModel.Item_Line_ID))]
+    [InlineData(nameof(ItemModel.Item_Group_ID))]
+    [InlineData(nameof(ItemModel.Item_Type_ID))]
+    [InlineData(nameof(ItemModel.Supplier_ID))]
+    [InlineData(nameof(ItemModel.Min_Purchase_Quantity))]
+    [InlineData(nameof(ItemModel.Case_Size))]
+    [InlineData(nameof(ItemModel.Order_Multiple))]
+    public async Task CreateAndUpdate_ZeroRequiredNumber_ThrowsArgumentOutOfRangeException(string property)
+    {
+        var item = ValidItem();
+        switch (property)
+        {
+            case nameof(ItemModel.Item_Line_ID): item.Item_Line_ID = 0; break;
+            case nameof(ItemModel.Item_Group_ID): item.Item_Group_ID = 0; break;
+            case nameof(ItemModel.Item_Type_ID): item.Item_Type_ID = 0; break;
+            case nameof(ItemModel.Supplier_ID): item.Supplier_ID = 0; break;
+            case nameof(ItemModel.Min_Purchase_Quantity): item.Min_Purchase_Quantity = 0; break;
+            case nameof(ItemModel.Case_Size): item.Case_Size = 0; break;
+            case nameof(ItemModel.Order_Multiple): item.Order_Multiple = 0; break;
+            default: throw new ArgumentOutOfRangeException(nameof(property));
+        }
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.CreateAsync(item));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateAsync(1, item));
     }
 
     [Fact]

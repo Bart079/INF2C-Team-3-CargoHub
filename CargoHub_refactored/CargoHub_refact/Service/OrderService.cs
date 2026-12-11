@@ -74,9 +74,18 @@ public class OrderService : IOrderService
         if (id <= 0)
             return false;
 
-        if (items == null)
-            throw new ArgumentNullException(nameof(items));
+        ArgumentNullException.ThrowIfNull(items);
+        var orderItems = items.ToArray();
+        foreach (var item in orderItems)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Item_ID);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Amount);
+            ArgumentOutOfRangeException.ThrowIfNegative(item.Unit_Price);
+        }
 
-        return await OrderAcces.UpdateItems(id, items);
+        // De data access transatie controleert de foreign keys en rolt terug bij falen.
+        // Een lege collectie wist de order; meerdere regels voor een item blijven ondersteund.
+        return await OrderAcces.UpdateItems(id, orderItems);
     }
 }

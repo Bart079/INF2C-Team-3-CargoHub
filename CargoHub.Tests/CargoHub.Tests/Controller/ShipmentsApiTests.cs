@@ -399,5 +399,19 @@ public class ShipmentsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
     }
 
+    [Theory]
+    [InlineData(0, HttpStatusCode.BadRequest)]
+    [InlineData(int.MaxValue, HttpStatusCode.Conflict)]
+    public async Task CreateAndUpdate_InvalidOrderId_ReturnsExpectedStatus(int orderId, HttpStatusCode expected)
+    {
+        var model = ValidShipment();
+        model.Order_ID = orderId;
+        var create = await _client.PostAsJsonAsync(Url, model);
+        Assert.Equal(expected, create.StatusCode);
+        model.ID = 1;
+        var update = await _client.PutAsJsonAsync($"{Url}/1", model);
+        Assert.Equal(expected, update.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
 }

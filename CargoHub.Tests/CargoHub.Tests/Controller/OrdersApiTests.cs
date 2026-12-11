@@ -180,5 +180,71 @@ public class OrdersApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(-1, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, -1, 1)]
+    [InlineData(1, 1, -1)]
+    public async Task UpdateItems_InvalidNumericValue_Returns400AndKeepsExistingItems(
+        int itemId, int amount, int price)
+    {
+        var order = await _context.Database.CreateOrder();
+        var item = await _context.Database.CreateItem();
+        var valid = new OrderItemModel(0, order.ID, (int)item.ID, 2, 0m);
+        var url = $"{Url}/{order.ID}/items";
+        var seed = await _context.Client.PutAsJsonAsync(url, new[] { valid });
+        Assert.Equal(HttpStatusCode.NoContent, seed.StatusCode);
+
+        var invalid = new OrderItemModel(0, order.ID,
+            itemId == 1 ? (int)item.ID : itemId, amount, price);
+        var response = await _context.Client.PutAsJsonAsync(url, new[] { valid, invalid });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var saved = await _context.Client.GetFromJsonAsync<PaginationResponse<OrderItemModel>>(url);
+        var savedItem = Assert.Single(saved!.Items);
+        Assert.Equal((int)item.ID, savedItem.Item_ID);
+        Assert.Equal(2, savedItem.Amount);
+        Assert.Equal(0m, savedItem.Unit_Price);
+    }
+
+    [Fact]
+    public async Task UpdateItems_UnknownItem_Returns409AndRollsBack()
+    {
+        var order = await _context.Database.CreateOrder();
+        var item = await _context.Database.CreateItem();
+        var url = $"{Url}/{order.ID}/items";
+        var valid = new OrderItemModel(0, order.ID, (int)item.ID, 2, 4m);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _context.Client.PutAsJsonAsync(url, new[] { valid })).StatusCode);
+
+        var response = await _context.Client.PutAsJsonAsync(url, new[]
+        {
+            new OrderItemModel(0, order.ID, (int)item.ID, 5, 1m),
+            new OrderItemModel(0, order.ID, int.MaxValue, 1, 1m)
+        });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var saved = await _context.Client.GetFromJsonAsync<PaginationResponse<OrderItemModel>>(url);
+        var savedItem = Assert.Single(saved!.Items);
+        Assert.Equal((int)item.ID, savedItem.Item_ID);
+        Assert.Equal(2, savedItem.Amount);
+        Assert.Equal(4m, savedItem.Unit_Price);
+    }
+
+    [Theory]
+    [InlineData(0, HttpStatusCode.BadRequest)]
+    [InlineData(int.MaxValue, HttpStatusCode.Conflict)]
+    public async Task CreateAndUpdate_InvalidClientId_ReturnsExpectedStatus(int clientId, HttpStatusCode expected)
+    {
+        var order = await _context.Database.CreateOrder();
+        order.Client_ID = clientId;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{order.ID}", order);
+        Assert.Equal(expected, update.StatusCode);
+        order.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, order);
+        Assert.Equal(expected, create.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
 }

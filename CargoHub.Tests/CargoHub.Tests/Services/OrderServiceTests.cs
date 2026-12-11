@@ -103,6 +103,26 @@ public class OrderServiceTests
         Assert.False(result);
     }
 
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(-1, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, -1, 1)]
+    [InlineData(1, 1, -1)]
+    public async Task UpdateItems_InvalidNumericValue_ThrowsArgumentOutOfRangeException(
+        int itemId, int amount, int price)
+    {
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateItemsAsync(
+            1, new[] { new OrderItemModel(0, 1, itemId, amount, price) }));
+    }
+
+    [Fact]
+    public async Task UpdateItems_NullElement_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _service.UpdateItemsAsync(
+            1, new OrderItemModel[] { null! }));
+    }
+
     [Fact]
     public async Task UpdateItems_NullItems_ThrowsArgumentNullException()
     {

@@ -5,6 +5,8 @@ public class InventoryService : IInventoryService
     private void ValidateInventory(InventoryModel model)
 {
     ArgumentNullException.ThrowIfNull(model);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Item_ID);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Location_ID);
     ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_On_Hand);
     ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Expected);
     ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Ordered);

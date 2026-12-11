@@ -1,7 +1,7 @@
 using Project.DataAccess;
 
 public class ItemService : IItemService
-{ //mogen sommige 0 zijn? of minimaal 1
+{
     private static readonly HashSet<string> AllowedPackagingTypes = new(StringComparer.OrdinalIgnoreCase)
         { "Case", "Carton", "Pallet", "None" };
 
@@ -15,13 +15,15 @@ public class ItemService : IItemService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Commodity_Code);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Barcode);
         ArgumentOutOfRangeException.ThrowIfNegative(model.Unit_Weight);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Item_Line_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Item_Group_ID);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Item_Type_ID);
-        ArgumentOutOfRangeException.ThrowIfNegative(model.Min_Purchase_Quantity);
-        ArgumentOutOfRangeException.ThrowIfNegative(model.Case_Size);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Min_Purchase_Quantity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Case_Size);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Packaging_Type);
         if (!AllowedPackagingTypes.TryGetValue(model.Packaging_Type, out var packagingType))
             throw new ArgumentException("Invalid packaging type.", nameof(model.Packaging_Type));
-        ArgumentOutOfRangeException.ThrowIfNegative(model.Order_Multiple);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Order_Multiple);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Supplier_ID);
 
         if (Item_lineAcces.ValidateById(model.Item_Line_ID))

@@ -379,6 +379,30 @@ public class ShipmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateItemsAsync_OrderedQuantityOverflow_ThrowsAndKeepsExistingState()
+    {
+        var item = await _database.CreateItem();
+        var shipment = await CreateStoredShipment();
+        var inventory = await InventoryAcces.Create(new InventoryModel
+        {
+            Item_ID = (int)item.ID,
+            Location_ID = (await _database.CreateLocation()).ID,
+            Quantity_On_Hand = 10,
+            Quantity_Ordered = int.MaxValue
+        });
+        await Shipment_itemAcces.ReplaceItemsForShipment(shipment.ID,
+            [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 2)]);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateItemsAsync(
+            shipment.ID, [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 3)]));
+
+        var savedInventory = await InventoryAcces.GetById(inventory.ID);
+        Assert.Equal(int.MaxValue, savedInventory!.Quantity_Ordered);
+        var savedItems = await _service.GetItemsAsync(shipment.ID);
+        Assert.Equal(2, Assert.Single(savedItems.Items).Amount);
+    }
+
+    [Fact]
     public async Task UpdateItemsAsync_RemovingItemsClampsOrderedQuantityAtZero()
     {
         var item = await _database.CreateItem();
