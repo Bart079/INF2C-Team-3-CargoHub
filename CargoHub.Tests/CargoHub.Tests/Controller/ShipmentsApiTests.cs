@@ -414,4 +414,27 @@ public class ShipmentsApiTests : IDisposable
     }
 
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await CreateShipment();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
 }

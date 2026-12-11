@@ -45,9 +45,6 @@ public class WarehouseService : IWarehouseService
         ValidateWarehouse(model);
         ValidationHelper.ValidateUpdateId(id, model.ID);
 
-        if (id != model.ID)
-        throw new ArgumentException("The ID must match the model ID.", nameof(id));
-
         return await WarehouseAcces.Update(id,model);
     }
 

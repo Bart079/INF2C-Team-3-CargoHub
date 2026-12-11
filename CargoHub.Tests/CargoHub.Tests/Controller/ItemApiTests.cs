@@ -303,4 +303,41 @@ public class ItemApiTests : IDisposable
     }
 
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateItem();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task CreateAndUpdate_RequiredSupplierSKU_Returns400(string value)
+    {
+        var model = await _context.Database.CreateItem();
+        model.Supplier_SKU = value;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        model.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
 }

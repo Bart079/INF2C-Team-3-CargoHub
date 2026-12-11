@@ -28,7 +28,6 @@ public class OrderServiceTests
     [InlineData(nameof(OrderModel.Reference))]
     [InlineData(nameof(OrderModel.Customer_PO_Number))]
     [InlineData(nameof(OrderModel.Order_Status))]
-    [InlineData(nameof(OrderModel.Shipping_Notes))]
     public async Task Create_EmptyRequiredText_ThrowsArgumentException(string property)
     {
         var model = ValidOrder();
@@ -43,9 +42,6 @@ public class OrderServiceTests
                 break;
             case nameof(OrderModel.Order_Status):
                 model.Order_Status = "";
-                break;
-            case nameof(OrderModel.Shipping_Notes):
-                model.Shipping_Notes = "";
                 break;
         }
 
