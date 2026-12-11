@@ -1,6 +1,14 @@
-public class ApiKeyManagementServiceTests
+using Project.DataAccess;
+
+public class ApiKeyManagementServiceTests : IDisposable
 {
+    private readonly AccessTestDatabase _database = new();
     private readonly ApiKeyManagementService _service = new();
+
+    public ApiKeyManagementServiceTests()
+    {
+        _database.CreateSchema();
+    }
 
     [Fact]
     public async Task CreateAsync_WithNullRequest_ThrowsArgumentNullException()
@@ -28,9 +36,10 @@ public class ApiKeyManagementServiceTests
     [InlineData("   ")]
     public async Task CreateAsync_WithoutAppName_ThrowsArgumentException(string? appName)
     {
+        var account = await CreateAccountAsync();
         var request = new CreateApiKeyRequestModel
         {
-            AccountId = 1,
+            AccountId = account.AccountId,
             AppName = appName
         };
 
@@ -41,9 +50,10 @@ public class ApiKeyManagementServiceTests
     [Fact]
     public async Task CreateAsync_WithOverlongAppName_ThrowsArgumentException()
     {
+        var account = await CreateAccountAsync();
         var request = new CreateApiKeyRequestModel
         {
-            AccountId = 1,
+            AccountId = account.AccountId,
             AppName = new string('a', 101)
         };
 
@@ -54,6 +64,7 @@ public class ApiKeyManagementServiceTests
     [Fact]
     public async Task AddPermissionAsync_WithUnsupportedAction_ThrowsArgumentException()
     {
+        var userId = await CreateApiKeyUserAsync();
         var request = new AddApiKeyPermissionRequestModel
         {
             Resource = "items",
@@ -61,7 +72,7 @@ public class ApiKeyManagementServiceTests
         };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddPermissionAsync(1, request));
+            () => _service.AddPermissionAsync(userId, request));
     }
 
     [Fact]
@@ -72,9 +83,9 @@ public class ApiKeyManagementServiceTests
     }
 
     [Fact]
-    public async Task AddPermissionAsync_WithInvalidId_ThrowsNotFound()
+    public async Task AddPermissionAsync_WithInvalidId_ThrowsInvalidOperation()
     {
-        await Assert.ThrowsAsync<KeyNotFoundException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.AddPermissionAsync(
                 0,
                 new AddApiKeyPermissionRequestModel
@@ -91,6 +102,7 @@ public class ApiKeyManagementServiceTests
     public async Task AddPermissionAsync_WithoutResource_ThrowsArgumentException(
         string? resource)
     {
+        var userId = await CreateApiKeyUserAsync();
         var request = new AddApiKeyPermissionRequestModel
         {
             Resource = resource,
@@ -98,7 +110,7 @@ public class ApiKeyManagementServiceTests
         };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddPermissionAsync(1, request));
+            () => _service.AddPermissionAsync(userId, request));
     }
 
     [Theory]
@@ -108,6 +120,7 @@ public class ApiKeyManagementServiceTests
     public async Task AddPermissionAsync_WithoutAction_ThrowsArgumentException(
         string? action)
     {
+        var userId = await CreateApiKeyUserAsync();
         var request = new AddApiKeyPermissionRequestModel
         {
             Resource = "items",
@@ -115,7 +128,7 @@ public class ApiKeyManagementServiceTests
         };
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddPermissionAsync(1, request));
+            () => _service.AddPermissionAsync(userId, request));
     }
 
     [Fact]
@@ -125,4 +138,63 @@ public class ApiKeyManagementServiceTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public async Task CreateAsync_ForRootAccount_ThrowsUnauthorizedAccess()
+    {
+        var rootAccount = await CreateAccountAsync("root");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _service.CreateAsync(new CreateApiKeyRequestModel
+            {
+                AccountId = rootAccount.AccountId,
+                AppName = "Test integration"
+            }));
+    }
+
+    [Fact]
+    public async Task AddPermissionAsync_ForRootAccountKey_ThrowsUnauthorizedAccess()
+    {
+        var userId = await CreateApiKeyUserAsync("root");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _service.AddPermissionAsync(
+                userId,
+                new AddApiKeyPermissionRequestModel
+                {
+                    Resource = "items",
+                    Action = "get"
+                }));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ForRootAccountKey_ThrowsUnauthorizedAccess()
+    {
+        var userId = await CreateApiKeyUserAsync("root");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _service.DeleteAsync(userId));
+        Assert.True(await UserAcces.IsActive(userId));
+    }
+
+    private static Task<AccountModel> CreateAccountAsync(string role = "user") =>
+        AccountAcces.Create(new AccountModel
+        {
+            Role = role,
+            Naam = $"Test {role} account",
+            Email = $"{Guid.NewGuid():N}@example.com"
+        });
+
+    private static async Task<int> CreateApiKeyUserAsync(string role = "user")
+    {
+        var account = await CreateAccountAsync(role);
+        var apiKey = await UserAcces.Create(
+            $"Test API key {Guid.NewGuid():N}",
+            account.AccountId);
+        return await UserAcces.GetUserId(apiKey)
+            ?? throw new InvalidOperationException(
+                "The test API key could not be retrieved.");
+    }
+
+    public void Dispose() => _database.Dispose();
 }

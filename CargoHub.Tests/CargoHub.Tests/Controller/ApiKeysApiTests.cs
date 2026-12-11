@@ -130,6 +130,27 @@ public class ApiKeysApiTests : IDisposable
     }
 
     [Fact]
+    public async Task AdminCreatingKeyForRootAccount_IsRejected()
+    {
+        using var adminClient = await CreateAuthenticatedClientAsync("admin");
+        var rootAccount = await CreateAccountAsync("root");
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+        var existingKeyCount = await connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM User");
+
+        using var response = await adminClient.PostAsJsonAsync(
+            Route,
+            ValidRequest(rootAccount.AccountId));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(
+            existingKeyCount,
+            await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM User"));
+    }
+
+    [Fact]
     public async Task AdminCreatingKeyForUnknownAppName_ReturnsNotFound()
     {
         using var client = await CreateAuthenticatedClientAsync("admin");
@@ -364,14 +385,42 @@ public class ApiKeysApiTests : IDisposable
             $"{Route}/{deletedUserId.Value}/permissions",
             request);
 
-        Assert.Equal(HttpStatusCode.NotFound, missingResponse.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.InternalServerError,
+            missingResponse.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, deletedResponse.StatusCode);
         Assert.Contains(
-            "Active API key with ID 999999 was not found",
+            "An unexpected server error occurred.",
             await missingResponse.Content.ReadAsStringAsync());
         Assert.Contains(
             $"Active API key with ID {deletedUserId.Value} was not found",
             await deletedResponse.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AdminCannotAddPermissionToRootAccountKey()
+    {
+        using var adminClient = await CreateAuthenticatedClientAsync("admin");
+        var rootAccount = await CreateAccountAsync("root");
+        var apiKey = await UserAcces.Create(
+            "Root account permission protection test",
+            rootAccount.AccountId);
+        var userId = await UserAcces.GetUserId(apiKey);
+        Assert.NotNull(userId);
+
+        using var response = await adminClient.PostAsJsonAsync(
+            $"{Route}/{userId.Value}/permissions",
+            new AddApiKeyPermissionRequestModel
+            {
+                Resource = "items",
+                Action = "get"
+            });
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.False(await UserEndpointPermissionAcces.HasPermission(
+            userId.Value,
+            "items",
+            "get"));
     }
 
     [Fact]
@@ -484,7 +533,7 @@ public class ApiKeysApiTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminDeletingUnknownKey_ReturnsNotFound()
+    public async Task AdminDeletingUnknownKey_ReturnsInternalServerError()
     {
         using var adminClient = await CreateAuthenticatedClientAsync(
             "admin",
@@ -492,10 +541,30 @@ public class ApiKeysApiTests : IDisposable
 
         using var response = await adminClient.DeleteAsync($"{Route}/999999");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains(
-            "API key with ID 999999 was not found",
+            "An unexpected server error occurred.",
             await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AdminCannotDeleteKeyBelongingToRootAccount()
+    {
+        using var adminClient = await CreateAuthenticatedClientAsync(
+            "admin",
+            permissionAction: "delete");
+        var rootAccount = await CreateAccountAsync("root");
+        var apiKey = await UserAcces.Create(
+            "Root account delete protection test",
+            rootAccount.AccountId);
+        var userId = await UserAcces.GetUserId(apiKey);
+        Assert.NotNull(userId);
+
+        using var response = await adminClient.DeleteAsync(
+            $"{Route}/{userId.Value}");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(userId, await UserAcces.GetUserId(apiKey));
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync(

@@ -210,6 +210,19 @@ public static class UserAcces
         return await connection.QuerySingleOrDefaultAsync<int?>(
             sql, new { ApiKeyHash = apiKeyHash });
     }
+    public static async Task<int?> GetAccountIdbyUserId(int userId, string? path = null)
+    {
+        const string sql = @"
+            SELECT account_id
+            FROM User
+            WHERE user_id = @UserId
+            LIMIT 1;";
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        return await connection.QuerySingleOrDefaultAsync<int?>(
+            sql, new { UserId = userId });
+    }
 
     // Controleer de rol van het account dat bij deze API-key hoort.
     public static async Task<bool> HasAccountRole(
