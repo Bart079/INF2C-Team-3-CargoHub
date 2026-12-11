@@ -8,3 +8,5 @@ CargoHub_refactored/CargoHub_refact/DataSources/cargohub.db
 /TestReports/CoverageResults/
 /TestReports/CoverageHtml/
 **/coverage*.xml
+
+*.db
