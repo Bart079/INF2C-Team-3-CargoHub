@@ -153,5 +153,32 @@ public class OrdersApiTests : IDisposable
         return order;
     }
 
+    [Theory]
+    [InlineData("Pending", "pending")]
+    [InlineData("SHIPPED", "shipped")]
+    public async Task CreateAndUpdate_SupportedStatus_NormalizesStatus(string status, string expected)
+    {
+        var model = await CreateValidOrder();
+        model.Order_Status = status;
+        var response = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Assert.IsType<OrderModel>(await response.Content.ReadFromJsonAsync<OrderModel>());
+        Assert.Equal(expected, created.Order_Status);
+        created.Order_Status = status;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<OrderModel>($"{Url}/{created.ID}");
+        Assert.Equal(expected, saved!.Order_Status);
+    }
+
+    [Fact]
+    public async Task Update_UnknownStatus_Returns400()
+    {
+        var model = await _context.Database.CreateOrder();
+        model.Order_Status = "unknown";
+        var response = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
 }

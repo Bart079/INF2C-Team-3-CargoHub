@@ -64,7 +64,7 @@ public class ShipmentsApiTests : IDisposable
             supplier_id, supplier_sku
         )
         VALUES (1, 'ITEM-1', 'Test Item', '123456789', 'MODEL-1', 123,
-            1.25, 1, 1, 1, 1, 1, 'Box', 1, 1, 'SUP-SKU-1');
+            1.25, 1, 1, 1, 1, 1, 'Carton', 1, 1, 'SUP-SKU-1');
 
         INSERT INTO Shipment (
             shipment_id, order_id, reference, shipment_date,
@@ -72,7 +72,7 @@ public class ShipmentsApiTests : IDisposable
             shipping_method, payment_type
         )
         VALUES (1, 1, 'SHIP001', '2026-01-15',
-            'Standard', 'Scheduled', 'Test Carrier', 'Standard', 'Manual');
+            'Outgoing', 'Scheduled', 'Test Carrier', 'Standard', 'Manual');
 
         INSERT INTO Shipment_item (shipment_item_id, shipment_id, item_id, amount)
         VALUES (1, 1, 1, 2);
@@ -91,7 +91,7 @@ public class ShipmentsApiTests : IDisposable
             Order_ID = 1,
             Reference = "SHIP002",
             Shipment_Date = new DateTime(2026, 1, 15),
-            Shipment_Type = "Standard",
+            Shipment_Type = "Outgoing",
             Shipment_Status = "Scheduled",
             Carrier_Name = "Test Carrier",
             Shipping_Method = "Standard",
@@ -353,6 +353,50 @@ public class ShipmentsApiTests : IDisposable
         Assert.Equal(400, problem.Status);
         Assert.Equal("Bad Request", problem.Title);
         Assert.Contains("Invalid shipment status", problem.Detail);
+    }
+
+    [Theory]
+    [InlineData("incoming", "delivered", "freight", "manual", "Incoming", "Delivered", "Freight", "Manual")]
+    [InlineData("OUTGOING", "TRANSIT", "overnight", "automated", "Outgoing", "Transit", "Overnight", "Automated")]
+    public async Task CreateAndUpdate_SupportedOptions_NormalizesValues(
+        string type, string status, string method, string payment,
+        string expectedType, string expectedStatus, string expectedMethod, string expectedPayment)
+    {
+        var model = ValidShipment();
+        model.Shipment_Type = type;
+        model.Shipment_Status = status;
+        model.Shipping_Method = method;
+        model.Payment_Type = payment;
+        var response = await _client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Assert.IsType<ShipmentModel>(await response.Content.ReadFromJsonAsync<ShipmentModel>());
+        Assert.Equal(expectedType, created.Shipment_Type);
+        Assert.Equal(expectedStatus, created.Shipment_Status);
+        Assert.Equal(expectedMethod, created.Shipping_Method);
+        Assert.Equal(expectedPayment, created.Payment_Type);
+        created.Shipment_Type = type;
+        created.Shipment_Status = status;
+        created.Shipping_Method = method;
+        created.Payment_Type = payment;
+        var update = await _client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        var saved = await _client.GetFromJsonAsync<ShipmentModel>($"{Url}/{created.ID}");
+        Assert.Equal(expectedType, saved!.Shipment_Type);
+        Assert.Equal(expectedStatus, saved.Shipment_Status);
+        Assert.Equal(expectedMethod, saved.Shipping_Method);
+        Assert.Equal(expectedPayment, saved.Payment_Type);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_UnknownShipmentType_Returns400()
+    {
+        var created = await CreateShipment();
+        created.Shipment_Type = "UnknownType";
+        var update = await _client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        created.ID = 0;
+        var create = await _client.PostAsJsonAsync(Url, created);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
     }
 
     public void Dispose() => _context.Dispose();

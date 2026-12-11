@@ -172,7 +172,7 @@ public class ItemServiceTests
             Item_Type_ID = 1,
             Min_Purchase_Quantity = 1,
             Case_Size = 10,
-            Packaging_Type = "Box",
+            Packaging_Type = "Carton",
             Order_Multiple = 1,
             Supplier_ID = 1,
             Supplier_SKU = "SUP-ITEM001"

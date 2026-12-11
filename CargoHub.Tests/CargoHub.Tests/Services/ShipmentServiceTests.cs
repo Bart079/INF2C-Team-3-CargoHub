@@ -66,7 +66,7 @@ public class ShipmentServiceTests : IDisposable
 
     [Theory]
     [InlineData("Pending")]
-    [InlineData("Delivered")]
+    [InlineData("UnknownStatus")]
     public async Task CreateAsync_ThrowsWhenShipmentStatusIsInvalid(string status)
     {
         var shipment = CreateShipment();
@@ -206,6 +206,8 @@ public class ShipmentServiceTests : IDisposable
 
     [Theory]
     [InlineData("Scheduled", "Express", "Automated")]
+    [InlineData("Delivered", "Freight", "Manual")]
+    [InlineData("Transit", "Overnight", "Automated")]
     public async Task CreateAsync_AcceptsOtherSupportedOptions(
         string status,
         string shippingMethod,
@@ -453,7 +455,7 @@ public class ShipmentServiceTests : IDisposable
             Order_ID = 1,
             Reference = "test-shipment",
             Shipment_Date = new DateTime(2026, 1, 2, 3, 4, 5),
-            Shipment_Type = "Parcel",
+            Shipment_Type = "Outgoing",
             Shipment_Status = "Transit",
             Carrier_Name = "Test Carrier",
             Shipping_Method = "Standard",

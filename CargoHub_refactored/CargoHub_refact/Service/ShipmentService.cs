@@ -2,6 +2,15 @@ using Project.DataAccess;
 
 public class ShipmentService : IShipmentService
 {
+    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
+        { "Scheduled", "Transit", "Delivered" };
+    private static readonly HashSet<string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "Incoming", "Outgoing" };
+    private static readonly HashSet<string> AllowedShippingMethods = new(StringComparer.OrdinalIgnoreCase)
+        { "Standard", "Express", "Freight", "Overnight" };
+    private static readonly HashSet<string> AllowedPaymentTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "Automated", "Manual" };
+
     private void ValidateShipment(ShipmentModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -14,20 +23,19 @@ public class ShipmentService : IShipmentService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Method);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Payment_Type);
 
-        if (model.Shipment_Status != "Transit" && model.Shipment_Status != "Scheduled")
-        {
+        if (!AllowedStatuses.TryGetValue(model.Shipment_Status, out var status))
             throw new ArgumentException("Invalid shipment status.", nameof(model.Shipment_Status));
-        }
-
-        if (model.Shipping_Method != "Express" && model.Shipping_Method != "Standard")
-        {
+        if (!AllowedTypes.TryGetValue(model.Shipment_Type, out var type))
+            throw new ArgumentException("Invalid shipment type.", nameof(model.Shipment_Type));
+        if (!AllowedShippingMethods.TryGetValue(model.Shipping_Method, out var method))
             throw new ArgumentException("Invalid shipping method.", nameof(model.Shipping_Method));
-        }
-
-        if (model.Payment_Type != "Automated" && model.Payment_Type != "Manual")
-        {
+        if (!AllowedPaymentTypes.TryGetValue(model.Payment_Type, out var payment))
             throw new ArgumentException("Invalid payment type.", nameof(model.Payment_Type));
-        }
+
+        model.Shipment_Status = status;
+        model.Shipment_Type = type;
+        model.Shipping_Method = method;
+        model.Payment_Type = payment;
     }
 
     public async Task<PaginationResponse<ShipmentModel>> GetAllAsync(PaginationQuery? pagination = null)

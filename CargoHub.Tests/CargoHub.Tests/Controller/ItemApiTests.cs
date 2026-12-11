@@ -244,5 +244,37 @@ public class ItemApiTests : IDisposable
         return item;
     }
 
+    [Theory]
+    [InlineData("case", "Case")]
+    [InlineData("CARTON", "Carton")]
+    [InlineData("Pallet", "Pallet")]
+    [InlineData("None", "None")]
+    public async Task CreateAndUpdate_SupportedPackagingType_NormalizesValue(string type, string expected)
+    {
+        var item = await CreateValidItem();
+        item.Packaging_Type = type;
+        var response = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Assert.IsType<ItemModel>(await response.Content.ReadFromJsonAsync<ItemModel>());
+        Assert.Equal(expected, created.Packaging_Type);
+        created.Packaging_Type = type;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<ItemModel>($"{Url}/{created.ID}");
+        Assert.Equal(expected, saved!.Packaging_Type);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_UnknownPackagingType_Returns400()
+    {
+        var item = await _context.Database.CreateItem();
+        item.Packaging_Type = "UnknownPackaging";
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{item.ID}", item);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        item.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
 }

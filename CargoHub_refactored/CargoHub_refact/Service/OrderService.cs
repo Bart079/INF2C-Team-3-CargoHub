@@ -2,23 +2,27 @@ using Project.DataAccess;
 
 public class OrderService : IOrderService
 {
-    private void ValidateOrder(OrderModel model)
-{ 
-    ArgumentNullException.ThrowIfNull(model);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Client_ID);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Reference);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Customer_PO_Number);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Order_Status);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Notes);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Warehouse_ID);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
+    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
+        { "pending", "shipped" };
 
-    if (model.Order_Status != "shipped" && model.Order_Status != "pending")
-        {
+    private void ValidateOrder(OrderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Client_ID);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Reference);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Customer_PO_Number);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Order_Status);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Notes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Warehouse_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
+
+        if (!AllowedStatuses.TryGetValue(model.Order_Status, out var status))
             throw new ArgumentException("Invalid order status.", nameof(model.Order_Status));
-        }
-}
+
+        model.Order_Status = status;
+    }
+
     public async Task<PaginationResponse<OrderModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await OrderAcces.GetAll(pagination);

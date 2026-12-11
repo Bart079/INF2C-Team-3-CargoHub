@@ -4,7 +4,7 @@ using System.Data;
 public class TransferService : ITransferService
 {
     
-    private void ValidateTransfer(TransferModel model)
+    private void ValidateTransfer(TransferModel model, bool creating = false)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -12,6 +12,14 @@ public class TransferService : ITransferService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.From_Location_ID);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.To_Location_ID);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Transfer_Status);
+
+        var scheduled = string.Equals(model.Transfer_Status, "scheduled", StringComparison.OrdinalIgnoreCase);
+        var processed = string.Equals(model.Transfer_Status, "processed", StringComparison.OrdinalIgnoreCase);
+        if (!scheduled && !processed)
+            throw new ArgumentException("Invalid transfer status.", nameof(model.Transfer_Status));
+
+        if (creating && processed)
+            throw new ArgumentException("A new transfer must be scheduled.", nameof(model.Transfer_Status));
 
         // ValidatedById uses SELECT NOT EXISTS: true means the location is missing.
         if (LocationAcces.ValidatedById(model.From_Location_ID))
@@ -50,7 +58,8 @@ public class TransferService : ITransferService
 
     public async Task<TransferModel> CreateAsync(TransferModel model)
     {
-        ValidateTransfer(model);
+        ValidateTransfer(model, creating: true);
+        model.Transfer_Status = "scheduled";
 
         return await TransferAcces.Create(model);
     }
@@ -79,6 +88,7 @@ public class TransferService : ITransferService
                 StringComparison.OrdinalIgnoreCase)) //voorkomt via gewone update dat transfer op processed wordt gezet
         return false;
 
+        model.Transfer_Status = "scheduled";
         return await TransferAcces.Update(id, model);
     }
 

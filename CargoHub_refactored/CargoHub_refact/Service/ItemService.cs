@@ -2,6 +2,9 @@ using Project.DataAccess;
 
 public class ItemService : IItemService
 { //mogen sommige 0 zijn? of minimaal 1
+    private static readonly HashSet<string> AllowedPackagingTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "Case", "Carton", "Pallet", "None" };
+
     private void ValidateItem(ItemModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -16,6 +19,8 @@ public class ItemService : IItemService
         ArgumentOutOfRangeException.ThrowIfNegative(model.Min_Purchase_Quantity);
         ArgumentOutOfRangeException.ThrowIfNegative(model.Case_Size);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Packaging_Type);
+        if (!AllowedPackagingTypes.TryGetValue(model.Packaging_Type, out var packagingType))
+            throw new ArgumentException("Invalid packaging type.", nameof(model.Packaging_Type));
         ArgumentOutOfRangeException.ThrowIfNegative(model.Order_Multiple);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Supplier_ID);
 
@@ -30,6 +35,8 @@ public class ItemService : IItemService
 
         if (SupplierAcces.ValidateById(model.Supplier_ID))
             throw new ArgumentException("Supplier ID is not valid / existing.", nameof(model.Supplier_ID));
+
+        model.Packaging_Type = packagingType;
     }
 
     public async Task<PaginationResponse<ItemModel>> GetAllAsync(PaginationQuery? pagination = null)
