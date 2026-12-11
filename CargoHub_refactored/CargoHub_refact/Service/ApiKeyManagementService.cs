@@ -50,8 +50,8 @@ public class ApiKeyManagementService : IApiKeyManagementService
     {
         ArgumentNullException.ThrowIfNull(request);
         int accountId = await UserAcces.GetAccountIdbyUserId(id)
-            ?? throw new InvalidOperationException(
-                "Account ID could not be retrieved.");
+            ?? throw new KeyNotFoundException(
+                $"API key with ID {id} was not found.");
         await GetManageableAccountAsync(accountId);
         var (resource, action) = ApiKeyPermissionValidator.Normalize(
             request.Resource,
@@ -73,8 +73,8 @@ public class ApiKeyManagementService : IApiKeyManagementService
             return false;
 
         int accountId = await UserAcces.GetAccountIdbyUserId(id)
-            ?? throw new InvalidOperationException(
-                "Account ID could not be retrieved.");
+            ?? throw new KeyNotFoundException(
+                $"API key with ID {id} was not found.");
         await GetManageableAccountAsync(accountId);
         return await UserAcces.SoftDelete(id);
     }

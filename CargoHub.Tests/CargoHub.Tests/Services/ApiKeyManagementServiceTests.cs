@@ -83,9 +83,9 @@ public class ApiKeyManagementServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AddPermissionAsync_WithInvalidId_ThrowsInvalidOperation()
+    public async Task AddPermissionAsync_WithUnknownId_ThrowsKeyNotFound()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<KeyNotFoundException>(
             () => _service.AddPermissionAsync(
                 0,
                 new AddApiKeyPermissionRequestModel

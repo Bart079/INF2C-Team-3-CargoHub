@@ -143,7 +143,7 @@ public class ApiKeysApiTests : IDisposable
             Route,
             ValidRequest(rootAccount.AccountId));
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(
             existingKeyCount,
             await connection.ExecuteScalarAsync<int>(
@@ -386,11 +386,11 @@ public class ApiKeysApiTests : IDisposable
             request);
 
         Assert.Equal(
-            HttpStatusCode.InternalServerError,
+            HttpStatusCode.NotFound,
             missingResponse.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, deletedResponse.StatusCode);
         Assert.Contains(
-            "An unexpected server error occurred.",
+            "API key with ID 999999 was not found",
             await missingResponse.Content.ReadAsStringAsync());
         Assert.Contains(
             $"Active API key with ID {deletedUserId.Value} was not found",
@@ -416,7 +416,7 @@ public class ApiKeysApiTests : IDisposable
                 Action = "get"
             });
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.False(await UserEndpointPermissionAcces.HasPermission(
             userId.Value,
             "items",
@@ -533,7 +533,7 @@ public class ApiKeysApiTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminDeletingUnknownKey_ReturnsInternalServerError()
+    public async Task AdminDeletingUnknownKey_ReturnsNotFound()
     {
         using var adminClient = await CreateAuthenticatedClientAsync(
             "admin",
@@ -541,9 +541,9 @@ public class ApiKeysApiTests : IDisposable
 
         using var response = await adminClient.DeleteAsync($"{Route}/999999");
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Contains(
-            "An unexpected server error occurred.",
+            "API key with ID 999999 was not found",
             await response.Content.ReadAsStringAsync());
     }
 
@@ -563,7 +563,7 @@ public class ApiKeysApiTests : IDisposable
         using var response = await adminClient.DeleteAsync(
             $"{Route}/{userId.Value}");
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(userId, await UserAcces.GetUserId(apiKey));
     }
 
