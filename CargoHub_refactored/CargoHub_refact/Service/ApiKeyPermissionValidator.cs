@@ -18,7 +18,8 @@ internal static class ApiKeyPermissionValidator
             "shipments",
             "suppliers",
             "transfers",
-            "warehouses"
+            "warehouses",
+            "rate-limits"
         };
 
     private static readonly HashSet<string> AllowedActions =
