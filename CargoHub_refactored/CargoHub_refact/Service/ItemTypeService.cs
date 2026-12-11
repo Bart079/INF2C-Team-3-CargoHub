@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ItemTypeService : IItemTypeService
 {
@@ -38,6 +39,7 @@ public class ItemTypeService : IItemTypeService
         return false;
 
         ValidateItemType(model, id);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await Item_typeAcces.Update(id,model);
     }

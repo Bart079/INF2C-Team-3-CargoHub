@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class OrderService : IOrderService
 {
@@ -12,7 +13,6 @@ public class OrderService : IOrderService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Reference);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Customer_PO_Number);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Order_Status);
-        ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Notes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Warehouse_ID);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
@@ -48,6 +48,7 @@ public class OrderService : IOrderService
         return false;
 
         ValidateOrder(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await OrderAcces.Update(id,model);
     }

@@ -1,6 +1,5 @@
 using Project.DataAccess;
-using System.ComponentModel.DataAnnotations;
-using System.Text.RegularExpressions;
+using Project.Common;
 public class ClientService : IClientService
 {
 private void ValidateClient(ClientModel model)
@@ -14,19 +13,8 @@ private void ValidateClient(ClientModel model)
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Country);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Province);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Email);
-
-        if (!new EmailAddressAttribute().IsValid(model.Contact_Email))
-            throw new ArgumentException("Email address is invalid");
-
-        ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Phone);
-
-        if (!Regex.IsMatch(model.Contact_Phone, @"^\+?[0-9 ()]+$"))
-            throw new ArgumentException("Phone number is invalid.");
-
-        var digits = Regex.Replace(model.Contact_Phone, @"\D", "");
-        if (digits.Length < 8)
-            throw new ArgumentException("Phone number is too short.");
+        ValidationHelper.ValidateEmail(model.Contact_Email, nameof(model.Contact_Email));
+        ValidationHelper.ValidatePhoneNumber(model.Contact_Phone, nameof(model.Contact_Phone));
 }
 
     public async Task<PaginationResponse<ClientModel>> GetAllAsync(PaginationQuery? pagination = null)
@@ -55,6 +43,7 @@ private void ValidateClient(ClientModel model)
         return false;
 
         ValidateClient(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await ClientAcces.Update(id,model);
     }

@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ItemService : IItemService
 {
@@ -25,6 +26,7 @@ public class ItemService : IItemService
             throw new ArgumentException("Invalid packaging type.", nameof(model.Packaging_Type));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Order_Multiple);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Supplier_ID);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Supplier_SKU);
 
         if (Item_lineAcces.ValidateById(model.Item_Line_ID))
             throw new ArgumentException("Item line ID is not valid / existing.", nameof(model.Item_Line_ID));
@@ -48,6 +50,9 @@ public class ItemService : IItemService
 
     public async Task<ItemModel?> GetByIdAsync(long id)
     {
+        if (id <= 0)
+            return null;
+
         return await ItemAcces.GetById(id);
     }
 
@@ -64,6 +69,7 @@ public class ItemService : IItemService
         return false;
 
         ValidateItem(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await ItemAcces.Update(id,model);
     }

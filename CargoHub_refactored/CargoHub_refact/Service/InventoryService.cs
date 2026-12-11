@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 //misschien 2 parameters nodig om te zoeken location id en item id
 public class InventoryService : IInventoryService
 {
@@ -44,9 +45,7 @@ public class InventoryService : IInventoryService
         return false;
 
         ValidateInventory(model);
-
-        if (id != model.ID)
-            throw new ArgumentException("The ID must match the model ID.", nameof(id));
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await InventoryAcces.Update(id,model);
     }

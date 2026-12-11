@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 using System.Data;
 
 public class TransferService : ITransferService
@@ -81,6 +82,7 @@ public class TransferService : ITransferService
         return false;
         
         ValidateTransfer(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         if (string.Equals(
                 model.Transfer_Status,

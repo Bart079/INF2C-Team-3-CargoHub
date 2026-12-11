@@ -1,6 +1,5 @@
 using Project.DataAccess;
-using System.ComponentModel.DataAnnotations;
-using System.Text.RegularExpressions;
+using Project.Common;
 public class WarehouseService : IWarehouseService
 {
     private void ValidateWarehouse(WarehouseModel model)
@@ -15,21 +14,8 @@ public class WarehouseService : IWarehouseService
             ArgumentException.ThrowIfNullOrWhiteSpace(model.Province);
             ArgumentException.ThrowIfNullOrWhiteSpace(model.Country);
             ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Name);
-            ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Email);
-
-            if (!new EmailAddressAttribute().IsValid(model.Contact_Email))
-                throw new ArgumentException("Email address is invalid");
-
-            ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Phone);
-
-            // Validate telefoon nummer formaat
-            if (!Regex.IsMatch(model.Contact_Phone, @"^\+?[0-9 ]+$"))
-                throw new ArgumentException("Phone number is invalid.");
-
-            // Validate telefoon nummer lengte
-            var digits = Regex.Replace(model.Contact_Phone, @"\D", "");
-            if (digits.Length < 8)
-                throw new ArgumentException("Phone number is too short.");
+            ValidationHelper.ValidateEmail(model.Contact_Email, nameof(model.Contact_Email));
+            ValidationHelper.ValidatePhoneNumber(model.Contact_Phone, nameof(model.Contact_Phone));
         }
     public async Task<PaginationResponse<WarehouseModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
@@ -57,6 +43,7 @@ public class WarehouseService : IWarehouseService
         return false;
 
         ValidateWarehouse(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         if (id != model.ID)
         throw new ArgumentException("The ID must match the model ID.", nameof(id));

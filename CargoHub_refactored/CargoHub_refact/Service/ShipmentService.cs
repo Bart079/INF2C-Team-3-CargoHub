@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ShipmentService : IShipmentService
 {
@@ -64,11 +65,7 @@ public class ShipmentService : IShipmentService
             return false;
 
         ValidateShipment(model);
-
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.ID);
-
-        if (id != model.ID)
-            throw new ArgumentException("The ID must match the model ID.", nameof(id));
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await ShipmentAcces.Update(id, model);
     }
