@@ -244,5 +244,100 @@ public class ItemApiTests : IDisposable
         return item;
     }
 
+    [Theory]
+    [InlineData("case", "Case")]
+    [InlineData("CARTON", "Carton")]
+    [InlineData("Pallet", "Pallet")]
+    [InlineData("None", "None")]
+    public async Task CreateAndUpdate_SupportedPackagingType_NormalizesValue(string type, string expected)
+    {
+        var item = await CreateValidItem();
+        item.Packaging_Type = type;
+        var response = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Assert.IsType<ItemModel>(await response.Content.ReadFromJsonAsync<ItemModel>());
+        Assert.Equal(expected, created.Packaging_Type);
+        created.Packaging_Type = type;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<ItemModel>($"{Url}/{created.ID}");
+        Assert.Equal(expected, saved!.Packaging_Type);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_UnknownPackagingType_Returns400()
+    {
+        var item = await _context.Database.CreateItem();
+        item.Packaging_Type = "UnknownPackaging";
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{item.ID}", item);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        item.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(nameof(ItemModel.Min_Purchase_Quantity))]
+    [InlineData(nameof(ItemModel.Case_Size))]
+    [InlineData(nameof(ItemModel.Order_Multiple))]
+    [InlineData(nameof(ItemModel.Item_Line_ID))]
+    [InlineData(nameof(ItemModel.Item_Group_ID))]
+    public async Task CreateAndUpdate_ZeroRequiredNumber_Returns400(string property)
+    {
+        var item = await _context.Database.CreateItem();
+        switch (property)
+        {
+            case nameof(ItemModel.Min_Purchase_Quantity): item.Min_Purchase_Quantity = 0; break;
+            case nameof(ItemModel.Case_Size): item.Case_Size = 0; break;
+            case nameof(ItemModel.Order_Multiple): item.Order_Multiple = 0; break;
+            case nameof(ItemModel.Item_Line_ID): item.Item_Line_ID = 0; break;
+            case nameof(ItemModel.Item_Group_ID): item.Item_Group_ID = 0; break;
+            default: throw new ArgumentOutOfRangeException(nameof(property));
+        }
+
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{item.ID}", item);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        item.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, item);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateItem();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task CreateAndUpdate_RequiredSupplierSKU_Returns400(string value)
+    {
+        var model = await _context.Database.CreateItem();
+        model.Supplier_SKU = value;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        model.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
 }

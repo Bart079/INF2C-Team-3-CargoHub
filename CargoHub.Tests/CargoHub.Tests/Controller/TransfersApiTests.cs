@@ -161,5 +161,66 @@ public class TransfersApiTests : IDisposable
         return transfer;
     }
 
+    [Theory]
+    [InlineData("string")]
+    [InlineData("Processed")]
+    public async Task Create_InvalidInitialStatus_Returns400(string status)
+    {
+        var model = await CreateValidTransfer();
+        model.Transfer_Status = status;
+        var response = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_UnknownStatus_Returns400AndPreservesStatus()
+    {
+        var model = await _context.Database.CreateTransfer();
+        model.Transfer_Status = "string";
+        var response = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<TransferModel>($"{Url}/{model.ID}");
+        Assert.Equal("Scheduled", saved!.Transfer_Status);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_ScheduledStatus_NormalizesStatus()
+    {
+        var model = await CreateValidTransfer();
+        model.Transfer_Status = "ScHeDuLeD";
+        var response = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Assert.IsType<TransferModel>(await response.Content.ReadFromJsonAsync<TransferModel>());
+        Assert.Equal("scheduled", created.Transfer_Status);
+        created.Transfer_Status = "Scheduled";
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{created.ID}", created);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<TransferModel>($"{Url}/{created.ID}");
+        Assert.Equal("scheduled", saved!.Transfer_Status);
+    }
+
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateTransfer();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
 }

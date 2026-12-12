@@ -15,7 +15,7 @@ public class TransferServiceTests : IDisposable
             Reference = "TRANSFER-1",
             From_Location_ID = 1,
             To_Location_ID = 2,
-            Transfer_Status = "pending"
+            Transfer_Status = "scheduled"
         };
     }
 

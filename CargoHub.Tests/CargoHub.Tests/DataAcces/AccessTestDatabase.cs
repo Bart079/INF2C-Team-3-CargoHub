@@ -132,7 +132,7 @@ public sealed class AccessTestDatabase : IDisposable
             Item_Type_ID = itemType.ID,
             Min_Purchase_Quantity = 1,
             Case_Size = 1,
-            Packaging_Type = "Box",
+            Packaging_Type = "Carton",
             Order_Multiple = 1,
             Supplier_ID = 1,
             Supplier_SKU = "SUP-SKU-1"

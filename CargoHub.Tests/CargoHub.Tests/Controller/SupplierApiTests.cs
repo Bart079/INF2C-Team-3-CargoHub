@@ -146,4 +146,58 @@ public class SupplierApiTests : IDisposable
         };
 
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateSupplier();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("+31 (0)6-12345678", true)]
+    [InlineData("(010) 123-4567", true)]
+    [InlineData("123-45", false)]
+    [InlineData("0612345678x", false)]
+    public async Task Update_PhoneFormats_AreValidatedConsistently(string phone, bool valid)
+    {
+        var model = await _context.Database.CreateSupplier();
+        var originalPhone = model.Phone_Number;
+        model.Phone_Number = phone;
+        var response = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(valid ? HttpStatusCode.NoContent : HttpStatusCode.BadRequest, response.StatusCode);
+        var saved = await _context.Client.GetFromJsonAsync<SupplierModel>($"{Url}/{model.ID}");
+        Assert.NotNull(saved);
+        Assert.Equal(valid ? phone : originalPhone, saved.Phone_Number);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task CreateAndUpdate_RequiredReference_Returns400(string value)
+    {
+        var model = await _context.Database.CreateSupplier();
+        model.Reference = value;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        model.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
 }

@@ -170,5 +170,22 @@ public class InventoryServiceTests : IDisposable
         Assert.Null(result);
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(1, 0)]
+    [InlineData(1, -1)]
+    public async Task CreateAndUpdate_NonPositiveReferenceId_ThrowsArgumentOutOfRangeException(
+        int itemId, int locationId)
+    {
+        var inventory = ValidInventory();
+        inventory.ID = 1;
+        inventory.Item_ID = itemId;
+        inventory.Location_ID = locationId;
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.CreateAsync(inventory));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateAsync(1, inventory));
+    }
+
     public void Dispose() => _database.Dispose();
 }

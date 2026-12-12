@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ItemLineService : IItemLineService
 {
@@ -39,7 +40,8 @@ public class ItemLineService : IItemLineService
         if (id <= 0)
         return false;
 
-        ValidateItemLine(model);
+        ValidateItemLine(model, id);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
         return await Item_lineAcces.Update(id,model);
     }
 

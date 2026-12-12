@@ -1,24 +1,28 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class OrderService : IOrderService
 {
-    private void ValidateOrder(OrderModel model)
-{ 
-    ArgumentNullException.ThrowIfNull(model);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Client_ID);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Reference);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Customer_PO_Number);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Order_Status);
-    ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Notes);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Warehouse_ID);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
-    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
+    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
+        { "pending", "shipped" };
 
-    if (model.Order_Status != "shipped" && model.Order_Status != "pending")
-        {
+    private void ValidateOrder(OrderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Client_ID);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Reference);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Customer_PO_Number);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Order_Status);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Warehouse_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
+
+        if (!AllowedStatuses.TryGetValue(model.Order_Status, out var status))
             throw new ArgumentException("Invalid order status.", nameof(model.Order_Status));
-        }
-}
+
+        model.Order_Status = status;
+    }
+
     public async Task<PaginationResponse<OrderModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await OrderAcces.GetAll(pagination);
@@ -44,6 +48,7 @@ public class OrderService : IOrderService
         return false;
 
         ValidateOrder(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await OrderAcces.Update(id,model);
     }
@@ -70,9 +75,18 @@ public class OrderService : IOrderService
         if (id <= 0)
             return false;
 
-        if (items == null)
-            throw new ArgumentNullException(nameof(items));
+        ArgumentNullException.ThrowIfNull(items);
+        var orderItems = items.ToArray();
+        foreach (var item in orderItems)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Item_ID);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Amount);
+            ArgumentOutOfRangeException.ThrowIfNegative(item.Unit_Price);
+        }
 
-        return await OrderAcces.UpdateItems(id, items);
+        // De data access transatie controleert de foreign keys en rolt terug bij falen.
+        // Een lege collectie wist de order; meerdere regels voor een item blijven ondersteund.
+        return await OrderAcces.UpdateItems(id, orderItems);
     }
 }
