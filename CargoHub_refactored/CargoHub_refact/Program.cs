@@ -1,7 +1,10 @@
 using Project.Middleware;
 using Project.Migrations;
 using Microsoft.OpenApi.Models;
-
+using Project.Logic.Configuration;
+using Project.Logic.Interfaces;
+using Project.Logic.Services;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +14,8 @@ if (!builder.Environment.IsEnvironment("Testing"))
     ApiKeyEndpointPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();
     RateLimitConfigurationMigration.Run();
+    NotificationAndRowStatusMigration.Run();
+    builder.Services.AddHostedService<BlockageBackgroundService>();
 }
 
 builder.Services.AddControllers();
@@ -54,6 +59,22 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services
+    .AddOptions<SmtpOptions>()
+    .Bind(builder.Configuration.GetSection("Smtp"))
+    .Validate(
+        options => !options.Enable ||
+            (!string.IsNullOrWhiteSpace(options.Host) &&
+                options.Port > 0 &&
+                options.Port <= 65535 &&
+                !string.IsNullOrWhiteSpace(options.Username) &&
+                !string.IsNullOrWhiteSpace(options.Password)),
+        "SMTP is enabled, but the SMTP configuration is incomplete.")
+    .ValidateOnStart();
+
+builder.Services.AddScoped<IEmailService, MailKitEmailService>();
+builder.Services.AddScoped<IBlockageService, BlockageService>();
+builder.Services.AddScoped<NotificationQueueService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IRateLimitConfigurationManagementService, RateLimitConfigurationManagementService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
