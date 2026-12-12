@@ -242,4 +242,52 @@ public static async Task<IEnumerable<ShipmentModel>> GetAllWithoutPaginationQuer
         return rowsAffected > 0;
     }
 
+
+    public static async Task<PaginationResponse<ShipmentModel>> GetBlockages(
+        DateTime checkFromDate,
+        DateTime blockageCutoff,
+        PaginationQuery? pagination = null)
+    {
+        const string sql = """
+            SELECT
+                s.shipment_id AS ID,
+                s.order_id AS Order_ID,
+                s.reference AS Reference,
+                s.shipment_date AS Shipment_Date,
+                s.shipment_type AS Shipment_Type,
+                s.shipment_status AS Shipment_Status,
+                s.status_updated_at AS Status_Updated_At,
+                s.carrier_name AS Carrier_Name,
+                s.shipping_method AS Shipping_Method,
+                s.payment_type AS Payment_Type,
+                s.created_at AS Created_At,
+                s.updated_at AS Updated_At
+            FROM Shipment s
+            WHERE (s.status_updated_at >= @CheckFromDate
+                AND s.status_updated_at <= @BlockageCutoff
+                AND LOWER(s.shipment_status) != 'delivered')
+            OR EXISTS (
+                SELECT 1
+                FROM Notification n
+                WHERE n.itemtype = 'Shipment'
+                AND n.item_id = s.shipment_id
+                AND n.is_resolved = 0
+            );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await PaginationHelper.GetPageAsync<ShipmentModel>(
+            connection,
+            sql,
+            pagination,
+            new
+            {
+                CheckFromDate = checkFromDate,
+                BlockageCutoff = blockageCutoff
+            },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
+    }
 }

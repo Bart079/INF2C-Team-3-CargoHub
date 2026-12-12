@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Options;
+using Project.Logic.Configuration;
+
 namespace Project.Logic.Services;
 
 public class BlockageBackgroundService : BackgroundService
@@ -12,40 +15,34 @@ public class BlockageBackgroundService : BackgroundService
         _interval = TimeSpan.FromMinutes(15);
     }
 
-    protected override async Task ExecuteAsync(
-        CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             while (!stoppingToken.IsCancellationRequested)
-        {
-            try
             {
-                using var scope = _scopeFactory.CreateScope();
-
-                var blockageService =
-                    scope.ServiceProvider.GetRequiredService<IBlockageService>();
-
-                var queueService =
-                    scope.ServiceProvider.GetRequiredService<NotificationQueueService>();
-
-                await blockageService.CheckBlockagesAsync();
-
-                var configuration =
-                    scope.ServiceProvider.GetRequiredService<IConfiguration>();
-
-                var recipient = configuration["Smtp:Username"];
-
-                if (!string.IsNullOrWhiteSpace(recipient))
+                try
                 {
-                    await queueService.ProcessQueueAsync(recipient);
-                }
-            }
-            catch (Exception ex)
-            {
-                // Tijdelijk loggen via de console
-                Console.WriteLine($"BlockageBackgroundService error: {ex.Message}");
-            }
+                    using var scope = _scopeFactory.CreateScope();
 
-            await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
+                    var blockageService = scope.ServiceProvider.GetRequiredService<IBlockageService>();
+
+                    await blockageService.CheckBlockagesAsync();
+                    
+                    var smtpOptions = scope.ServiceProvider.GetRequiredService<IOptions<SmtpOptions>>().Value;
+                    
+                    if (smtpOptions.Enable)
+                    {
+                        var queueService = scope.ServiceProvider.GetRequiredService<NotificationQueueService>();
+                        var recipient = smtpOptions.Username;
+                        await queueService.ProcessQueueAsync(recipient);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // Tijdelijk loggen via de console
+                    Console.WriteLine($"BlockageBackgroundService error: {ex}");
+                }
+
+                await Task.Delay(_interval, stoppingToken);
+            }
         }
-    }
 }

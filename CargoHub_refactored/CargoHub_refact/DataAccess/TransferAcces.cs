@@ -236,4 +236,49 @@ public static class TransferAcces
 
         return await connection.ExecuteAsync(sql, new { id }, transaction) == 1;
     }
+
+
+    public static async Task<PaginationResponse<TransferModel>> GetBlockages(
+        DateTime checkFromDate,
+        DateTime blockageCutoff,
+        PaginationQuery? pagination = null)
+    {
+        const string sql = """
+            SELECT
+                t.transfer_id AS ID,
+                t.reference AS Reference,
+                t.from_location_id AS From_Location_ID,
+                t.to_location_id AS To_Location_ID,
+                t.transfer_status AS Transfer_Status,
+                t.status_updated_at AS Status_Updated_At,
+                t.created_at AS Created_At,
+                t.updated_at AS Updated_At
+            FROM Transfer t
+            WHERE (t.status_updated_at >= @CheckFromDate
+                AND t.status_updated_at <= @BlockageCutoff
+                AND LOWER(t.transfer_status) != 'processed')
+            OR EXISTS (
+                SELECT 1
+                FROM Notification n
+                WHERE n.itemtype = 'Transfer'
+                AND n.item_id = t.transfer_id
+                AND n.is_resolved = 0
+            );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await PaginationHelper.GetPageAsync<TransferModel>(
+            connection,
+            sql,
+            pagination,
+            new
+            {
+                CheckFromDate = checkFromDate,
+                BlockageCutoff = blockageCutoff
+            },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
+    }
 }

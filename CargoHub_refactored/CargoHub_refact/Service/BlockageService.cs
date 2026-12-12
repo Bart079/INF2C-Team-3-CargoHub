@@ -1,5 +1,6 @@
 using Project.DataAccess;
 using Microsoft.Extensions.Configuration;
+using System.Runtime.CompilerServices;
 
 public class BlockageService : IBlockageService
 {
@@ -14,108 +15,151 @@ public class BlockageService : IBlockageService
     }
     public async Task CheckBlockagesAsync()
     {
-        //ophalen
-        var orders = await OrderAcces.GetAllWithoutPaginationQuery();
-        var transfers = await TransferAcces.GetAllWithoutPaginationQuery();
-        var shipments = await ShipmentAcces.GetAllWithoutPaginationQuery();
+        //ophalen van alleen items die blokkades hebben, dezelfde status 15min en active notificaties
+        var now = DateTime.UtcNow;
+        var blockageCutoff = now.AddMinutes(-MaxBlockageDurationMinutes);
+
+        var orders = await OrderAcces.GetBlockages(_checkFromDate, blockageCutoff);
+        var transfers = await TransferAcces.GetBlockages(_checkFromDate, blockageCutoff);
+        var shipments = await ShipmentAcces.GetBlockages(_checkFromDate, blockageCutoff);
 
         //blokkades controleren SHIPMENTS
-        foreach (var shipment in shipments)
+        await ProcessAllPagesAsync<ShipmentModel>(pagination => ShipmentAcces.GetBlockages(_checkFromDate, blockageCutoff, pagination),
+        async shipment =>
         {
-            if (shipment.Status_Updated_At < _checkFromDate)
-            {
-                continue;
-            }
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Shipment, shipment.ID);
-            if (activeNotification != null &&
-                activeNotification.Item_Status != shipment.Shipment_Status)
+            bool isTerminal = string.Equals( shipment.Shipment_Status, "delivered", StringComparison.OrdinalIgnoreCase);
+
+            if (activeNotification != null && (activeNotification.Item_Status != shipment.Shipment_Status || isTerminal))
             {
-                await NotificationAcces.Resolve(
-                    NotificationItemType.Shipment, shipment.ID);
+                await NotificationAcces.Resolve(NotificationItemType.Shipment, shipment.ID);
             }
-            var TimeSinceLastUpdate = DateTime.UtcNow - shipment.Status_Updated_At;
-            if (TimeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+
+            if (isTerminal || shipment.Status_Updated_At < _checkFromDate)
             {
-                //check of er al een notificatie is gemaakt
-                if (!await NotificationAcces.Exists(NotificationItemType.Shipment, shipment.ID, shipment.Shipment_Status))
+                return;
+            }
+            
+            var timeSinceLastUpdate = DateTime.UtcNow - shipment.Status_Updated_At;
+
+            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            {
+                if (!await NotificationAcces.Exists(
+                    NotificationItemType.Shipment, shipment.ID, shipment.Shipment_Status))
                 {
                     var notification = new NotificationModel
                     {
                         ItemType = NotificationItemType.Shipment,
                         Item_ID = shipment.ID,
                         Detected_At = DateTime.UtcNow,
-                        Blockage_Duration = (int)TimeSinceLastUpdate.TotalMinutes,
+                        Blockage_Duration = (int)timeSinceLastUpdate.TotalMinutes,
                         Item_Status = shipment.Shipment_Status
-                    };  //notifications maken
+                    };
                     await NotificationAcces.Create(notification);
                 }
             }
-        }
+        });
+
         //blokkades controleren ORDERS
-        foreach (var order in orders)
+        await ProcessAllPagesAsync<OrderModel>(pagination => OrderAcces.GetBlockages(_checkFromDate, blockageCutoff, pagination),
+        async order =>
         {
-            if (order.Status_Updated_At < _checkFromDate)
-            {
-                continue;
-            }
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Order, order.ID);
-            if (activeNotification != null &&
-                activeNotification.Item_Status != order.Order_Status)
+            bool isTerminal = string.Equals( order.Order_Status, "shipped", StringComparison.OrdinalIgnoreCase);
+
+            if (activeNotification != null && (activeNotification.Item_Status != order.Order_Status || isTerminal))
             {
-                await NotificationAcces.Resolve(
-                    NotificationItemType.Order, order.ID);
+                await NotificationAcces.Resolve(NotificationItemType.Order, order.ID);
             }
-            var TimeSinceLastUpdate = DateTime.UtcNow - order.Status_Updated_At;
-            if (TimeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+
+            if (isTerminal || order.Status_Updated_At < _checkFromDate)
             {
-                //check of er al een notificatie is gemaakt
-                if (!await NotificationAcces.Exists(NotificationItemType.Order, order.ID, order.Order_Status))
+                return;
+            }
+            
+            var timeSinceLastUpdate = DateTime.UtcNow - order.Status_Updated_At;
+
+            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            {
+                if (!await NotificationAcces.Exists(
+                    NotificationItemType.Order, order.ID, order.Order_Status))
                 {
                     var notification = new NotificationModel
                     {
                         ItemType = NotificationItemType.Order,
                         Item_ID = order.ID,
                         Detected_At = DateTime.UtcNow,
-                        Blockage_Duration = (int)TimeSinceLastUpdate.TotalMinutes,
+                        Blockage_Duration = (int)timeSinceLastUpdate.TotalMinutes,
                         Item_Status = order.Order_Status
-                    };  //notifications maken
+                    };
+
                     await NotificationAcces.Create(notification);
                 }
             }
-        }
+        });
 
         //blokkades controleren TRANSFERS
-        foreach (var transfer in transfers)
+    await ProcessAllPagesAsync<TransferModel>(pagination => TransferAcces.GetBlockages(_checkFromDate, blockageCutoff, pagination),
+        async transfer =>
         {
-            if (transfer.Status_Updated_At < _checkFromDate)
-            {
-                continue;
-            }
-
             var activeNotification = await NotificationAcces.GetActiveNotification(NotificationItemType.Transfer, transfer.ID);
-            if (activeNotification != null && activeNotification.Item_Status != transfer.Transfer_Status)
+            bool isTerminal = string.Equals( transfer.Transfer_Status, "processed", StringComparison.OrdinalIgnoreCase);
+
+            if (activeNotification != null && (activeNotification.Item_Status != transfer.Transfer_Status || isTerminal))
             {
-                await NotificationAcces.Resolve(
-                    NotificationItemType.Transfer, transfer.ID);
+                await NotificationAcces.Resolve(NotificationItemType.Transfer, transfer.ID);
             }
 
-            var TimeSinceLastUpdate = DateTime.UtcNow - transfer.Status_Updated_At;
-            if (TimeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            if (isTerminal || transfer.Status_Updated_At < _checkFromDate)
             {
-                //check of er al een notificatie is gemaakt
-                if (!await NotificationAcces.Exists(NotificationItemType.Transfer, transfer.ID, transfer.Transfer_Status))
+                return;
+            }
+            
+            var timeSinceLastUpdate = DateTime.UtcNow - transfer.Status_Updated_At;
+
+            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            {
+                if (!await NotificationAcces.Exists(
+                    NotificationItemType.Transfer, transfer.ID, transfer.Transfer_Status))
                 {
                     var notification = new NotificationModel
                     {
                         ItemType = NotificationItemType.Transfer,
                         Item_ID = transfer.ID,
                         Detected_At = DateTime.UtcNow,
-                        Blockage_Duration = (int)TimeSinceLastUpdate.TotalMinutes,
+                        Blockage_Duration = (int)timeSinceLastUpdate.TotalMinutes,
                         Item_Status = transfer.Transfer_Status
-                    };  //notifications maken
+                    };
+
                     await NotificationAcces.Create(notification);
                 }
             }
+        });
+    }
+
+    private static async Task ProcessAllPagesAsync<T>(Func<PaginationQuery, Task<PaginationResponse<T>>> getPage, Func<T, Task> processItem)
+    {
+        const int pageSize = 100;
+        int page = 1;
+
+        while (true)
+        {
+            var pagination = new PaginationQuery
+            {
+                Page = page,
+                Size = pageSize
+            };
+
+            var response = await getPage(pagination);
+            foreach (var item in response.Items)
+            {
+                await processItem(item);
+            }
+            if (page >= response.TotalPages)
+            {
+                break;
+            }
+            page++;
         }
     }
 }

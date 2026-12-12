@@ -314,4 +314,55 @@ public static class OrderAcces
 
         return await connection.QueryFirstOrDefaultAsync<bool>(sql, new { id });
     }
+
+    public static async Task<PaginationResponse<OrderModel>> GetBlockages(
+        DateTime checkFromDate,
+        DateTime blockageCutoff,
+        PaginationQuery? pagination = null)
+    {
+        const string sql = """
+            SELECT
+                o.order_id AS ID,
+                o.client_id AS Client_ID,
+                o.order_date AS Order_Date,
+                o.request_date AS Request_Date,
+                o.reference AS Reference,
+                o.customer_po_number AS Customer_PO_Number,
+                o.order_status AS Order_Status,
+                o.status_updated_at AS Status_Updated_At,
+                o.shipping_notes AS Shipping_Notes,
+                o.warehouse_id AS Warehouse_ID,
+                o.ship_to_client_id AS Ship_To_Client_ID,
+                o.bill_to_client_id AS Bill_To_Client_ID,
+                o.created_at AS Created_At,
+                o.updated_at AS Updated_At
+            FROM "Order" o
+            WHERE
+            ( o.status_updated_at >= @CheckFromDate
+            AND o.status_updated_at <= @BlockageCutoff
+            AND LOWER(o.order_status) != 'shipped' )
+            OR EXISTS (
+                SELECT 1
+                FROM Notification n
+                WHERE n.itemtype = 'Order'
+                AND n.item_id = o.order_id
+                AND n.is_resolved = 0
+            );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await PaginationHelper.GetPageAsync<OrderModel>(
+            connection,
+            sql,
+            pagination,
+            new
+            {
+                CheckFromDate = checkFromDate,
+                BlockageCutoff = blockageCutoff
+            },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
+    }
 }

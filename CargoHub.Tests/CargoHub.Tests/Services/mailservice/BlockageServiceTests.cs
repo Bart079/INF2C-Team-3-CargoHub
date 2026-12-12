@@ -170,6 +170,42 @@ public class BlockageServiceTests : IDisposable
         Assert.Single(shipmentNotifications);
     }
 
+    [Fact]
+    public async Task CheckBlockages_MoreThanOnePageOfShipments_CreatesAllNotifications()
+    {
+        // Arrange
+        var shipments = new List<ShipmentModel>();
+
+        for (int i = 0; i < 101; i++)
+        {
+            shipments.Add(await CreateStoredShipment());
+        }
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date;
+            """,
+            new
+            {
+                date = DateTime.UtcNow.AddMinutes(-20)
+            });
+
+        // Act
+        await _service.CheckBlockagesAsync();
+
+        // Assert
+        var notifications = await NotificationAcces.GetAll();
+
+        var shipmentNotifications = notifications.Where(notification =>
+            notification.ItemType == NotificationItemType.Shipment &&
+            shipments.Any(shipment => shipment.ID == notification.Item_ID));
+
+        Assert.Equal(101, shipmentNotifications.Count());
+    }
+
     private async Task<ShipmentModel> CreateStoredShipment()
     {
         var order = await _database.CreateOrder();
