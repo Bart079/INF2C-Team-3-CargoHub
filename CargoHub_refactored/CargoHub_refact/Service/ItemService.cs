@@ -6,7 +6,7 @@ public class ItemService : IItemService
     private static readonly HashSet<string> AllowedPackagingTypes = new(StringComparer.OrdinalIgnoreCase)
         { "Case", "Carton", "Pallet", "None" };
 
-    private void ValidateItem(ItemModel model)
+    private async Task ValidateItemAsync(ItemModel model, long? routeId = null)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -28,16 +28,20 @@ public class ItemService : IItemService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Supplier_ID);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Supplier_SKU);
 
-        if (Item_lineAcces.ValidateById(model.Item_Line_ID))
+        if (routeId.HasValue)
+            ValidationHelper.ValidateUpdateId(routeId.Value, model.ID);
+
+        var references = await ItemAcces.GetReferenceExistenceAsync(model);
+        if (!references.ItemLineExists)
             throw new ArgumentException("Item line ID is not valid / existing.", nameof(model.Item_Line_ID));
 
-        if (Item_groupAcces.ValidateById(model.Item_Group_ID))
+        if (!references.ItemGroupExists)
             throw new ArgumentException("Item group ID is not valid / existing.", nameof(model.Item_Group_ID));
 
-        if (Item_typeAcces.ValidateById(model.Item_Type_ID))
+        if (!references.ItemTypeExists)
             throw new ArgumentException("Item type ID is not valid / existing.", nameof(model.Item_Type_ID));
 
-        if (SupplierAcces.ValidateById(model.Supplier_ID))
+        if (!references.SupplierExists)
             throw new ArgumentException("Supplier ID is not valid / existing.", nameof(model.Supplier_ID));
 
         model.Packaging_Type = packagingType;
@@ -58,7 +62,7 @@ public class ItemService : IItemService
 
     public async Task<ItemModel> CreateAsync(ItemModel model)
     {
-        ValidateItem(model);
+        await ValidateItemAsync(model);
 
         return await ItemAcces.Create(model);
     }
@@ -68,8 +72,7 @@ public class ItemService : IItemService
         if (id <= 0)
         return false;
 
-        ValidateItem(model);
-        ValidationHelper.ValidateUpdateId(id, model.ID);
+        await ValidateItemAsync(model, id);
 
         return await ItemAcces.Update(id,model);
     }

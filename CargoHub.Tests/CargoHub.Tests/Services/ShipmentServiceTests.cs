@@ -305,6 +305,23 @@ public class ShipmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateOrdersAsync_EnumeratesInputOnlyOnce()
+    {
+        var shipment = await CreateStoredShipment();
+        var order = await _database.CreateOrder();
+        var enumerations = 0;
+        IEnumerable<int> OrderIds()
+        {
+            enumerations++;
+            yield return order.ID;
+        }
+
+        Assert.True(await _service.UpdateOrdersAsync(shipment.ID, OrderIds()));
+        Assert.Equal(1, enumerations);
+        Assert.Equal(new[] { order.ID }, (await _service.GetOrdersAsync(shipment.ID)).Items);
+    }
+
+    [Fact]
     public async Task UpdateOrdersAsync_UnknownOrder_ThrowsArgumentException()
     {
         var shipment = await CreateStoredShipment();

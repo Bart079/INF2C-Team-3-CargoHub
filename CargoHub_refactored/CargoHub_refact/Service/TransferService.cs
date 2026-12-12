@@ -5,7 +5,7 @@ using System.Data;
 public class TransferService : ITransferService
 {
     
-    private void ValidateTransfer(TransferModel model, bool creating = false)
+    private async Task ValidateTransferAsync(TransferModel model, bool creating = false, int? routeId = null)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -22,15 +22,18 @@ public class TransferService : ITransferService
         if (creating && processed)
             throw new ArgumentException("A new transfer must be scheduled.", nameof(model.Transfer_Status));
 
-        // ValidatedById uses SELECT NOT EXISTS: true means the location is missing.
-        if (LocationAcces.ValidatedById(model.From_Location_ID))
+        if (routeId.HasValue)
+            ValidationHelper.ValidateUpdateId(routeId.Value, model.ID);
+
+        var locations = await TransferAcces.GetLocationExistenceAsync(model.From_Location_ID, model.To_Location_ID);
+        if (!locations.FromExists)
         {
             throw new ArgumentException(
                 "From location ID does not exist.",
                 nameof(model.From_Location_ID));
         }
 
-        if (LocationAcces.ValidatedById(model.To_Location_ID))
+        if (!locations.ToExists)
         {
             throw new ArgumentException(
                 "To location ID does not exist.",
@@ -59,7 +62,7 @@ public class TransferService : ITransferService
 
     public async Task<TransferModel> CreateAsync(TransferModel model)
     {
-        ValidateTransfer(model, creating: true);
+        await ValidateTransferAsync(model, creating: true);
         model.Transfer_Status = "scheduled";
 
         return await TransferAcces.Create(model);
@@ -81,8 +84,7 @@ public class TransferService : ITransferService
                 StringComparison.OrdinalIgnoreCase)) //voorkomt verwerkt transfer aanpassen
         return false;
         
-        ValidateTransfer(model);
-        ValidationHelper.ValidateUpdateId(id, model.ID);
+        await ValidateTransferAsync(model, routeId: id);
 
         if (string.Equals(
                 model.Transfer_Status,

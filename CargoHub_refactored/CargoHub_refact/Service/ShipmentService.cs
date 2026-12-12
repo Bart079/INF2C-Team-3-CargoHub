@@ -103,24 +103,20 @@ public class ShipmentService : IShipmentService
 
         ArgumentNullException.ThrowIfNull(orderIds);
 
-        if (orderIds.Any(orderId => orderId <= 0))
+        var ids = orderIds.ToList();
+        if (ids.Any(orderId => orderId <= 0))
             throw new ArgumentException("Order IDs must be greater than 0.", nameof(orderIds));
-
-            var ids = orderIds.ToList();
 
         if (ids.Count > 1)
             throw new ArgumentException("Shipment can only have 1 order.", nameof(orderIds));
 
-        foreach (int orderID in ids)
-        {
-            if (orderID <= 0)
-                throw new ArgumentException("Order id must be greater than 0.", nameof(orderIds));
+        if (ids.Count == 0)
+            return false;
 
-            if (!await OrderAcces.ValidateId(orderID))
-                throw new ArgumentException($"Order ID {orderID} does not exist.", nameof(orderIds));
-        }
+        if (!await OrderAcces.ValidateId(ids[0]))
+            throw new ArgumentException($"Order ID {ids[0]} does not exist.", nameof(orderIds));
 
-    return await ShipmentAcces.UpdateOrders(id, ids);
+        return await ShipmentAcces.UpdateOrders(id, ids);
     }
 
     public async Task<bool> UpdateItemsAsync(
