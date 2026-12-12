@@ -4,3 +4,4 @@ CargoHub_refactored/CargoHub_refact/DataSources/cargohub.db
 /Logs/
 CargoHub_refactored/CargoHub_refact/DataSources/cargohub.db
 *.db
+CargoHub.Tests/CargoHub.Tests/coverage-service-validation.xml
