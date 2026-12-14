@@ -127,5 +127,42 @@ public class LocationsApiTests : IDisposable
             Name = "Test location"
         };
 
+    [Theory]
+    [InlineData(0, HttpStatusCode.BadRequest)]
+    [InlineData(int.MaxValue, HttpStatusCode.Conflict)]
+    public async Task CreateAndUpdate_InvalidWarehouseId_ReturnsExpectedStatus(int warehouseId, HttpStatusCode expected)
+    {
+        var location = await _context.Database.CreateLocation();
+        location.Warehouse_ID = warehouseId;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{location.ID}", location);
+        Assert.Equal(expected, update.StatusCode);
+        location.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, location);
+        Assert.Equal(expected, create.StatusCode);
+    }
+
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateLocation();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
 }

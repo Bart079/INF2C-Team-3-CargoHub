@@ -315,4 +315,20 @@ public static class InventoryAcces
         var affectedRows = await connection.ExecuteAsync(sql, new { id });
         return affectedRows > 0;
     }
+
+    public static async Task<(bool ItemExists, bool LocationExists)> GetReferenceExistenceAsync(
+        int itemId, int locationId)
+    {
+        const string sql = """
+            SELECT
+                EXISTS(SELECT 1 FROM Item WHERE item_id = @itemId),
+                EXISTS(SELECT 1 FROM Location WHERE location_id = @locationId);
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+        var result = await connection.QuerySingleAsync<(long Item, long Location)>(
+            sql, new { itemId, locationId });
+        return (result.Item != 0, result.Location != 0);
+    }
 }

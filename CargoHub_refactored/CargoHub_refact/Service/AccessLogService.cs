@@ -11,7 +11,7 @@ public sealed class AccessLogService : IAccessLogService
         _logDirectory = logDirectory;
     }
 
-    public async Task LogAsync(AccessLogEntry entry)
+    public async Task LogAsync(AccessLogEntryModel entry)
     {
         string date = entry.Timestamp.UtcDateTime.ToString(
             "dd-MM-yyyy",
@@ -38,7 +38,7 @@ public sealed class AccessLogService : IAccessLogService
         }
     }
 
-    public async Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(
+    public async Task<IReadOnlyList<AccessLogEntryModel>> GetAuditEntriesAsync(
         DateTimeOffset from,
         DateTimeOffset to)
     {
@@ -46,7 +46,7 @@ public sealed class AccessLogService : IAccessLogService
 
         try
         {
-            var entries = new List<AccessLogEntry>();
+            var entries = new List<AccessLogEntryModel>();
 
             if (Directory.Exists(_logDirectory))
             {
@@ -63,7 +63,7 @@ public sealed class AccessLogService : IAccessLogService
                             continue;
                         }
 
-                        var entry = JsonSerializer.Deserialize<AccessLogEntry>(
+                        var entry = JsonSerializer.Deserialize<AccessLogEntryModel>(
                             line)
                             ?? throw new JsonException(
                                 $"Could not deserialize access log entry in '{filePath}'.");

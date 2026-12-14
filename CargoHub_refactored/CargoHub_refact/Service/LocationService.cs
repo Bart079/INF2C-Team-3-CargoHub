@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class LocationService : ILocationService
 {
@@ -36,8 +37,7 @@ public class LocationService : ILocationService
         return false;
 
         ValidateLocation(model);
-
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.ID);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await LocationAcces.Update(id,model);
     }

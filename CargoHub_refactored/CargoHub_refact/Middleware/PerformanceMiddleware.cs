@@ -56,7 +56,7 @@ public class PerformanceMiddleware
                     "Failed to write performance log");
             }
 
-            var accessEntry = new AccessLogEntry
+            var accessEntry = new AccessLogEntryModel
             {
                 Endpoint = endpoint,
                 Account = ApiRequestIdentity.GetAccountId(context) ?? -1,

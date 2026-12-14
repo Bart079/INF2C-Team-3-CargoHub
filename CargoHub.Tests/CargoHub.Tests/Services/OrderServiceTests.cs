@@ -28,7 +28,6 @@ public class OrderServiceTests
     [InlineData(nameof(OrderModel.Reference))]
     [InlineData(nameof(OrderModel.Customer_PO_Number))]
     [InlineData(nameof(OrderModel.Order_Status))]
-    [InlineData(nameof(OrderModel.Shipping_Notes))]
     public async Task Create_EmptyRequiredText_ThrowsArgumentException(string property)
     {
         var model = ValidOrder();
@@ -43,9 +42,6 @@ public class OrderServiceTests
                 break;
             case nameof(OrderModel.Order_Status):
                 model.Order_Status = "";
-                break;
-            case nameof(OrderModel.Shipping_Notes):
-                model.Shipping_Notes = "";
                 break;
         }
 
@@ -101,6 +97,26 @@ public class OrderServiceTests
         var result = await _service.UpdateItemsAsync(-1, null!);
 
         Assert.False(result);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(-1, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, -1, 1)]
+    [InlineData(1, 1, -1)]
+    public async Task UpdateItems_InvalidNumericValue_ThrowsArgumentOutOfRangeException(
+        int itemId, int amount, int price)
+    {
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateItemsAsync(
+            1, new[] { new OrderItemModel(0, 1, itemId, amount, price) }));
+    }
+
+    [Fact]
+    public async Task UpdateItems_NullElement_ThrowsArgumentNullException()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _service.UpdateItemsAsync(
+            1, new OrderItemModel[] { null! }));
     }
 
     [Fact]

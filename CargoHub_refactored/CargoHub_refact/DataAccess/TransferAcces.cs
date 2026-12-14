@@ -206,4 +206,20 @@ public static class TransferAcces
 
         return await connection.ExecuteAsync(sql, new { id }, transaction) == 1;
     }
+
+    public static async Task<(bool FromExists, bool ToExists)> GetLocationExistenceAsync(
+        int fromLocationId, int toLocationId)
+    {
+        const string sql = """
+            SELECT
+                EXISTS(SELECT 1 FROM Location WHERE location_id = @fromLocationId),
+                EXISTS(SELECT 1 FROM Location WHERE location_id = @toLocationId);
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+        var result = await connection.QuerySingleAsync<(long From, long To)>(
+            sql, new { fromLocationId, toLocationId });
+        return (result.From != 0, result.To != 0);
+    }
 }

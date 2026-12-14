@@ -1,6 +1,12 @@
-CargoHub_refactored/CargoHub_refact/DataSources/cargohub.db
 
 # Performance logs
 /Logs/
 CargoHub_refactored/CargoHub_refact/DataSources/cargohub.db
+
+# Generated coverage reports
+/TestReports/CoverageResults/
+/TestReports/CoverageHtml/
+**/coverage*.xml
+
 *.db
+CargoHub.Tests/CargoHub.Tests/coverage-service-validation.xml

@@ -1,7 +1,17 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ShipmentService : IShipmentService
 {
+    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
+        { "Scheduled", "Transit", "Delivered" };
+    private static readonly HashSet<string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "Incoming", "Outgoing" };
+    private static readonly HashSet<string> AllowedShippingMethods = new(StringComparer.OrdinalIgnoreCase)
+        { "Standard", "Express", "Freight", "Overnight" };
+    private static readonly HashSet<string> AllowedPaymentTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "Automated", "Manual" };
+
     private void ValidateShipment(ShipmentModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -14,20 +24,19 @@ public class ShipmentService : IShipmentService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Method);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Payment_Type);
 
-        if (model.Shipment_Status != "Transit" && model.Shipment_Status != "Scheduled")
-        {
+        if (!AllowedStatuses.TryGetValue(model.Shipment_Status, out var status))
             throw new ArgumentException("Invalid shipment status.", nameof(model.Shipment_Status));
-        }
-
-        if (model.Shipping_Method != "Express" && model.Shipping_Method != "Standard")
-        {
+        if (!AllowedTypes.TryGetValue(model.Shipment_Type, out var type))
+            throw new ArgumentException("Invalid shipment type.", nameof(model.Shipment_Type));
+        if (!AllowedShippingMethods.TryGetValue(model.Shipping_Method, out var method))
             throw new ArgumentException("Invalid shipping method.", nameof(model.Shipping_Method));
-        }
-
-        if (model.Payment_Type != "Automated" && model.Payment_Type != "Manual")
-        {
+        if (!AllowedPaymentTypes.TryGetValue(model.Payment_Type, out var payment))
             throw new ArgumentException("Invalid payment type.", nameof(model.Payment_Type));
-        }
+
+        model.Shipment_Status = status;
+        model.Shipment_Type = type;
+        model.Shipping_Method = method;
+        model.Payment_Type = payment;
     }
 
     public async Task<PaginationResponse<ShipmentModel>> GetAllAsync(PaginationQuery? pagination = null)
@@ -56,11 +65,7 @@ public class ShipmentService : IShipmentService
             return false;
 
         ValidateShipment(model);
-
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.ID);
-
-        if (id != model.ID)
-            throw new ArgumentException("The ID must match the model ID.", nameof(id));
+        ValidationHelper.ValidateUpdateId(id, model.ID);
 
         return await ShipmentAcces.Update(id, model);
     }
@@ -98,24 +103,20 @@ public class ShipmentService : IShipmentService
 
         ArgumentNullException.ThrowIfNull(orderIds);
 
-        if (orderIds.Any(orderId => orderId <= 0))
+        var ids = orderIds.ToList();
+        if (ids.Any(orderId => orderId <= 0))
             throw new ArgumentException("Order IDs must be greater than 0.", nameof(orderIds));
-
-            var ids = orderIds.ToList();
 
         if (ids.Count > 1)
             throw new ArgumentException("Shipment can only have 1 order.", nameof(orderIds));
 
-        foreach (int orderID in ids)
-        {
-            if (orderID <= 0)
-                throw new ArgumentException("Order id must be greater than 0.", nameof(orderIds));
+        if (ids.Count == 0)
+            return false;
 
-            if (!await OrderAcces.ValidateId(orderID))
-                throw new ArgumentException($"Order ID {orderID} does not exist.", nameof(orderIds));
-        }
+        if (!await OrderAcces.ValidateId(ids[0]))
+            throw new ArgumentException($"Order ID {ids[0]} does not exist.", nameof(orderIds));
 
-    return await ShipmentAcces.UpdateOrders(id, ids);
+        return await ShipmentAcces.UpdateOrders(id, ids);
     }
 
     public async Task<bool> UpdateItemsAsync(
@@ -135,6 +136,7 @@ public class ShipmentService : IShipmentService
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(item.Amount);
         }
 
+        // behoudt de laatste hoeveelheid voor elk item-ID, zodat duplicaten worden genegeerd
         var newAmounts = itemsList
             .GroupBy(item => item.Item_ID)
             .ToDictionary(group => group.Key, group => group.Last().Amount);
@@ -148,7 +150,7 @@ public class ShipmentService : IShipmentService
         var currentItems = await Shipment_itemAcces.GetItemsByShipmentId(id);
         var currentAmounts = currentItems.Items
             .GroupBy(item => item.Item_ID)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Amount));
         var deltas = currentAmounts.Keys
             .Union(newAmounts.Keys)
             .Select(itemId => new
@@ -170,9 +172,15 @@ public class ShipmentService : IShipmentService
 
         foreach (var inventory in inventoriesToUpdate)
         {
-            inventory.Quantity_Ordered = Math.Max(
-                0,
+            var quantityOrdered = Math.Max(
+                0L,
                 inventory.Quantity_Ordered + deltas[inventory.Item_ID]);
+
+            if (quantityOrdered > int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(items),
+                    "The resulting ordered quantity exceeds the supported range.");
+
+            inventory.Quantity_Ordered = (int)quantityOrdered;
         }
 
         if (!await InventoryAcces.UpdateOrderedQuantities(inventoriesToUpdate))

@@ -251,6 +251,40 @@ public class InventoryApiTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task CreateAndUpdate_ZeroQuantities_AreAccepted()
+    {
+        var item = await _context.Database.CreateItem();
+        var location = await _context.Database.CreateLocation();
+        var model = new InventoryModel { Item_ID = (int)item.ID, Location_ID = location.ID };
+        var response = await _context.Client.PostAsJsonAsync(Url, model);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var saved = Assert.IsType<InventoryModel>(await response.Content.ReadFromJsonAsync<InventoryModel>());
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _context.Client.PutAsJsonAsync($"{Url}/{saved.ID}", saved)).StatusCode);
+        var updated = await _context.Client.GetFromJsonAsync<InventoryModel>($"{Url}/{saved.ID}");
+        Assert.NotNull(updated);
+        Assert.Equal(0, updated.Quantity_On_Hand);
+        Assert.Equal(0, updated.Quantity_Expected);
+        Assert.Equal(0, updated.Quantity_Ordered);
+        Assert.Equal(0, updated.Quantity_Allocated);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task CreateAndUpdate_NonPositiveReferenceId_Returns400(int itemId, int locationId)
+    {
+        var inventory = await _context.Database.CreateInventory();
+        if (itemId == 0) inventory.Item_ID = 0;
+        if (locationId == 0) inventory.Location_ID = 0;
+        var update = await _context.Client.PutAsJsonAsync($"{Url}/{inventory.ID}", inventory);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        inventory.ID = 0;
+        var create = await _context.Client.PostAsJsonAsync(Url, inventory);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+    }
+
     private static InventoryModel ValidInventory(int itemId, int locationId) =>
         new()
         {
@@ -263,4 +297,27 @@ public class InventoryApiTests : IDisposable
         };
 
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await _context.Database.CreateInventory();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _context.Client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.NoContent, matching.StatusCode);
+    }
+
 }
