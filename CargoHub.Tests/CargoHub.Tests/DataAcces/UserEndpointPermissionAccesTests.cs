@@ -73,6 +73,28 @@ public class UserEndpointPermissionAccesTests : IDisposable
                 999999, "items", "get", _database.Path));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GrantIfMissing_WithoutResource_ThrowsArgumentException(
+        string resource)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => UserEndpointPermissionAcces.GrantIfMissing(
+                1, resource, "get", _database.Path));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GrantIfMissing_WithoutAction_ThrowsArgumentException(
+        string action)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => UserEndpointPermissionAcces.GrantIfMissing(
+                1, "items", action, _database.Path));
+    }
+
     private bool TableExists()
     {
         using var connection = DatabaseConnection.CreateConnection(_database.Path);

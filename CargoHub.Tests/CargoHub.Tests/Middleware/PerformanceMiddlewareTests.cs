@@ -251,19 +251,19 @@ public class PerformanceMiddlewareTests
 
     private sealed class TestAccessLogService : IAccessLogService
     {
-        public List<AccessLogEntry> Entries { get; } = new();
+        public List<AccessLogEntryModel> Entries { get; } = new();
 
-        public Task LogAsync(AccessLogEntry entry)
+        public Task LogAsync(AccessLogEntryModel entry)
         {
             Entries.Add(entry);
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(
+        public Task<IReadOnlyList<AccessLogEntryModel>> GetAuditEntriesAsync(
             DateTimeOffset from,
             DateTimeOffset to) =>
-            Task.FromResult<IReadOnlyList<AccessLogEntry>>(
-                Array.Empty<AccessLogEntry>());
+            Task.FromResult<IReadOnlyList<AccessLogEntryModel>>(
+                Array.Empty<AccessLogEntryModel>());
     }
 
     private sealed class TestResponseFeature

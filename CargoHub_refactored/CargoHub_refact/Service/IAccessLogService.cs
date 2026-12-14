@@ -1,8 +1,8 @@
 public interface IAccessLogService
 {
-    Task LogAsync(AccessLogEntry entry);
+    Task LogAsync(AccessLogEntryModel entry);
 
-    Task<IReadOnlyList<AccessLogEntry>> GetAuditEntriesAsync(
+    Task<IReadOnlyList<AccessLogEntryModel>> GetAuditEntriesAsync(
         DateTimeOffset from,
         DateTimeOffset to);
 }
