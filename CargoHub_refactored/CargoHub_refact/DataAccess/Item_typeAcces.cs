@@ -140,17 +140,20 @@ public static class Item_typeAcces
         return connection.QuerySingle<bool>(sql, new { id });
     }
 
-    public static bool ValidatedByName(string name)
+    public static bool ValidatedByName(string name, int? excludeId = null)
     {
         const string sql = """
             SELECT EXISTS(
-                SELECT 1 FROM Item_type WHERE name = @name
+                SELECT 1
+                FROM Item_type
+                WHERE name = @name
+                AND (@excludeId IS NULL OR item_type_id != @excludeId)
             );
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
         connection.Open();
-        return connection.QuerySingle<bool>(sql, new { name });
+        return connection.QuerySingle<bool>(sql, new { name, excludeId });
     }
 
     public static void CreateTable(string path)

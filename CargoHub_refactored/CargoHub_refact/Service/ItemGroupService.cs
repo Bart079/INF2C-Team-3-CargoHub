@@ -1,4 +1,5 @@
 using Project.DataAccess;
+using Project.Common;
 
 public class ItemGroupService : IItemGroupService
 { //description niet nodig mag null zijn
@@ -33,6 +34,7 @@ public class ItemGroupService : IItemGroupService
         return false;
 
         ValidateItemGroup(model);
+        ValidationHelper.ValidateUpdateId(id, model.ID);
         return await Item_groupAcces.Update(id,model);
     }
 
