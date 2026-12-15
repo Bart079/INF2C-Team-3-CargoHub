@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-public sealed class AccessLogEntry
+public class AccessLogEntryModel
 {
     [JsonPropertyName("endpoint")]
     public string Endpoint { get; set; } = string.Empty;

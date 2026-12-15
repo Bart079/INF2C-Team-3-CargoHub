@@ -1,8 +1,8 @@
 using Project.DataAccess;
 
-public sealed class ApiKeyService : IApiKeyService
+public class ApiKeyService : IApiKeyService
 {
-    public async Task<ApiKeyIdentity?> GetIdentityAsync(string apiKey)
+    public async Task<ApiKeyIdentityModel?> GetIdentityAsync(string apiKey)
     {
         int? userId = await UserAcces.GetUserId(apiKey);
         if (userId is null)
@@ -13,22 +13,22 @@ public sealed class ApiKeyService : IApiKeyService
         int? accountId = await UserAcces.GetAccountId(apiKey);
         if (accountId is null)
         {
-            return new ApiKeyIdentity(userId.Value, null, null);
+            return new ApiKeyIdentityModel(userId.Value, null, null);
         }
 
         var account = await AccountAcces.GetById(accountId.Value);
 
-        return new ApiKeyIdentity(
+        return new ApiKeyIdentityModel(
             userId.Value,
             accountId,
             account?.Role);
     }
 
-    public Task<bool> HasPermissionAsync(
+    public async Task<bool> HasPermissionAsync(
         int userId,
         string resource,
-        string action) =>
-        UserEndpointPermissionAcces.HasPermission(
+        string action)
+        => await ApiKeyProfileAcces.HasEffectivePermission(
             userId,
             resource,
             action);

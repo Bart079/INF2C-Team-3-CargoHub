@@ -65,7 +65,6 @@ public static class AccountAcces
         await connection.OpenAsync();
         return await connection.QueryFirstOrDefaultAsync<AccountModel>(sql, new { id });
     }
-
     public static async Task<AccountModel> Create(
         AccountModel model,
         string? path = null)

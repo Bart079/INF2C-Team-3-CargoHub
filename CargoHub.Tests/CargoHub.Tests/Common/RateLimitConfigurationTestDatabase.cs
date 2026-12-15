@@ -12,6 +12,7 @@ internal sealed class RateLimitConfigurationTestDatabase : IDisposable
         AccountAcces.CreateTable(Path);
         UserAcces.CreateTable(Path);
         UserEndpointPermissionAcces.CreateTable(Path);
+        ApiKeyProfileAcces.CreateTable(Path);
         ClientAcces.CreateTable(Path);
         if (migrate)
             RateLimitConfigurationMigration.Run(Path);
@@ -45,6 +46,7 @@ internal sealed class RateLimitConfigurationTestDatabase : IDisposable
         AccountPermissionsMigration.Run(Path);
         ApiKeyEndpointPermissionsMigration.Run(Path);
         SwaggerAccountPermissionsMigration.Run(Path);
+        ApiKeyManagementMigration.Run(Path);
     }
 
     public void Dispose() => _database.Dispose();

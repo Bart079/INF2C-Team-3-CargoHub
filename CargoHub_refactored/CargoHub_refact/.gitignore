@@ -22,3 +22,6 @@ Desktop.ini
 
 # Performance logs
 /Logs/
+
+
+*.db
