@@ -13,6 +13,17 @@ if (!builder.Environment.IsEnvironment("Testing"))
     SwaggerAccountPermissionsMigration.Run();
     RateLimitConfigurationMigration.Run();
     ApiKeyManagementMigration.Run();
+
+    var rootCredentials = await RootAccountInitialization.RunAsync();
+    if (rootCredentials is not null)
+    {
+        Console.WriteLine("Initial root account created. Store this API key securely; it is shown only once.");
+        Console.WriteLine($"Account ID: {rootCredentials.AccountId}");
+        Console.WriteLine($"Name: {rootCredentials.Name}");
+        Console.WriteLine($"Email: {rootCredentials.Email}");
+        Console.WriteLine($"Role: root");
+        Console.WriteLine($"API key: {rootCredentials.ApiKey}");
+    }
 }
 
 builder.Services.AddControllers();
