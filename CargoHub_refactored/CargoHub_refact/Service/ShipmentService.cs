@@ -14,7 +14,7 @@ public class ShipmentService : IShipmentService
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Shipping_Method);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Payment_Type);
 
-        if (model.Shipment_Status != "Transit" && model.Shipment_Status != "Scheduled")
+        if (!model.Shipment_Status.Equals("Transit", StringComparison.OrdinalIgnoreCase) && !model.Shipment_Status.Equals("Scheduled", StringComparison.OrdinalIgnoreCase) && !model.Shipment_Status.Equals("Delivered", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Invalid shipment status.", nameof(model.Shipment_Status));
         }

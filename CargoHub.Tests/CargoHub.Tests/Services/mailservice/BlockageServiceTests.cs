@@ -23,6 +23,52 @@ public class BlockageServiceTests : IDisposable
 
     public void Dispose() => _database.Dispose();
 
+//---------------------------------SHIPMENTS------------------------------------
+    [Fact]
+    public async Task CheckBlockages_MoreThanOnePageOfResolvedNotifications_ResolvesAll()
+    {
+        //arrange
+        var shipments = new List<ShipmentModel>();
+
+        for (int i = 0; i < 101; i++)
+        {
+            var shipment = await CreateStoredShipment();
+            shipments.Add(shipment);
+
+            await NotificationAcces.Create(new NotificationModel
+            {
+                ItemType = NotificationItemType.Shipment,
+                Item_ID = shipment.ID,
+                Detected_At = DateTime.UtcNow,
+                Blockage_Duration = 20,
+                Item_Status = "Transit"
+            });
+        }
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        //shipments krijgen eindstatus
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET shipment_status = 'Delivered',
+                status_updated_at = CURRENT_TIMESTAMP;
+            """);
+
+        //act
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        var shipmentNotifications = notifications.Where(notification =>
+            shipments.Any(shipment => shipment.ID == notification.Item_ID));
+
+        Assert.Equal(101, shipmentNotifications.Count());
+        Assert.All(shipmentNotifications, notification =>
+            Assert.True(notification.Is_Resolved));
+    }
+
     [Fact]
     public async Task CheckBlockage_ShipmentBlocked_CreatesNotification()
     {

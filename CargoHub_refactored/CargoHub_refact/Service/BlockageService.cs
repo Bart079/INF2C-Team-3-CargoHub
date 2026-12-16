@@ -1,6 +1,6 @@
 using Project.DataAccess;
 using Microsoft.Extensions.Configuration;
-using System.Runtime.CompilerServices;
+
 
 public class BlockageService : IBlockageService
 {
@@ -18,10 +18,6 @@ public class BlockageService : IBlockageService
         //ophalen van alleen items die blokkades hebben, dezelfde status 15min en active notificaties
         var now = DateTime.UtcNow;
         var blockageCutoff = now.AddMinutes(-MaxBlockageDurationMinutes);
-
-        var orders = await OrderAcces.GetBlockages(_checkFromDate, blockageCutoff);
-        var transfers = await TransferAcces.GetBlockages(_checkFromDate, blockageCutoff);
-        var shipments = await ShipmentAcces.GetBlockages(_checkFromDate, blockageCutoff);
 
         //blokkades controleren SHIPMENTS
         await ProcessAllPagesAsync<ShipmentModel>(pagination => ShipmentAcces.GetBlockages(_checkFromDate, blockageCutoff, pagination),
@@ -142,6 +138,8 @@ public class BlockageService : IBlockageService
         const int pageSize = 100;
         int page = 1;
 
+        var allItems = new List<T>();
+
         while (true)
         {
             var pagination = new PaginationQuery
@@ -151,15 +149,19 @@ public class BlockageService : IBlockageService
             };
 
             var response = await getPage(pagination);
-            foreach (var item in response.Items)
-            {
-                await processItem(item);
-            }
+
+            allItems.AddRange(response.Items);
+
             if (page >= response.TotalPages)
             {
                 break;
             }
             page++;
+        }
+
+        foreach (var item in allItems)
+        {
+            await processItem(item);
         }
     }
 }

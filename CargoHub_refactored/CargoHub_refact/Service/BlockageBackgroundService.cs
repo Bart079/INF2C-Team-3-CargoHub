@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using Project.Logic.Configuration;
-
+using Project.DataAccess;
 namespace Project.Logic.Services;
 
 public class BlockageBackgroundService : BackgroundService
@@ -16,33 +16,42 @@ public class BlockageBackgroundService : BackgroundService
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
         {
-            while (!stoppingToken.IsCancellationRequested)
+            try
             {
-                try
+                using var scope = _scopeFactory.CreateScope();
+
+                var blockageService = scope.ServiceProvider.GetRequiredService<IBlockageService>();
+
+                await blockageService.CheckBlockagesAsync();
+                
+                var resendOptions = scope.ServiceProvider.GetRequiredService<IOptions<ResendOptions>>().Value;
+
+                if (resendOptions.Enable)
                 {
-                    using var scope = _scopeFactory.CreateScope();
+                    var managers = await AccountAcces.GetByRole("manager");
+                    var manager = managers.FirstOrDefault();
 
-                    var blockageService = scope.ServiceProvider.GetRequiredService<IBlockageService>();
-
-                    await blockageService.CheckBlockagesAsync();
-                    
-                    var smtpOptions = scope.ServiceProvider.GetRequiredService<IOptions<SmtpOptions>>().Value;
-                    
-                    if (smtpOptions.Enable)
+                    if (manager != null && !string.IsNullOrWhiteSpace(manager.Email))
                     {
                         var queueService = scope.ServiceProvider.GetRequiredService<NotificationQueueService>();
-                        var recipient = smtpOptions.Username;
-                        await queueService.ProcessQueueAsync(recipient);
+                        await queueService.ProcessQueueAsync(manager.Email);
+                    }
+                    else
+                    {
+                        Console.WriteLine("No floor manager account found");
                     }
                 }
-                catch (Exception ex)
-                {
-                    // Tijdelijk loggen via de console
-                    Console.WriteLine($"BlockageBackgroundService error: {ex}");
-                }
-
-                await Task.Delay(_interval, stoppingToken);
             }
+            catch (Exception ex)
+            {
+                // Tijdelijk loggen via de console
+                Console.WriteLine($"BlockageBackgroundService error: {ex}");
+            }
+
+            await Task.Delay(_interval, stoppingToken);
         }
+    }
 }

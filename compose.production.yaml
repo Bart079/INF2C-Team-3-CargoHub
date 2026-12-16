@@ -12,6 +12,9 @@ services:
       Performance__LogDirectory: /app/data/performance
       Performance__ThresholdMs: ${PERFORMANCE_THRESHOLD_MS:-300}
       Performance__DiscordWebhookUrl: ${PERFORMANCE_DISCORD_WEBHOOK_URL:-}
+      Resend__Enable: ${RESEND_ENABLE:-false}
+      Resend__ApiKey: ${RESEND_API_KEY:-}
+      Resend__FromEmail: ${RESEND_FROM_EMAIL:-test@hoofr.dev}
 
     volumes:
       - cargohub-data:/app/data

@@ -62,19 +62,15 @@ builder.Services.AddSwaggerGen(options =>
 
 // Services
 builder.Services
-    .AddOptions<SmtpOptions>()
-    .Bind(builder.Configuration.GetSection("Smtp"))
+    .AddOptions<ResendOptions>()
+    .Bind(builder.Configuration.GetSection("Resend"))
     .Validate(
         options => !options.Enable ||
-            (!string.IsNullOrWhiteSpace(options.Host) &&
-                options.Port > 0 &&
-                options.Port <= 65535 &&
-                !string.IsNullOrWhiteSpace(options.Username) &&
-                !string.IsNullOrWhiteSpace(options.Password)),
-        "SMTP is enabled, but the SMTP configuration is incomplete.")
+            !string.IsNullOrWhiteSpace(options.ApiKey),
+            "Resend is enabled, but the API key is missing")
     .ValidateOnStart();
 
-builder.Services.AddScoped<IEmailService, MailKitEmailService>();
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<IBlockageService, BlockageService>();
 builder.Services.AddScoped<NotificationQueueService>();
 builder.Services.AddScoped<IAccountService, AccountService>();

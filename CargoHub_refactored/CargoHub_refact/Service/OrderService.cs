@@ -14,14 +14,14 @@ public class OrderService : IOrderService
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Ship_To_Client_ID);
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Bill_To_Client_ID);
 
-    if (model.Order_Status != "shipped" && model.Order_Status != "pending")
+    if (model.Order_Status.Equals("Shipped", StringComparison.OrdinalIgnoreCase) && !model.Order_Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Invalid order status.", nameof(model.Order_Status));
         }
 }
     public async Task<PaginationResponse<OrderModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await OrderAcces.GetAll(pagination);
+        return await OrderAcces.GetAll(pagination); 
     }
 
     public async Task<OrderModel?> GetByIdAsync(int id)
