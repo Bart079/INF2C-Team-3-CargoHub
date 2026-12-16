@@ -255,4 +255,22 @@ public static class ItemAcces
             updatedAtColumn: "Updated_At",
             idColumn: "ID");
     }
+
+    public static async Task<(bool ItemLineExists, bool ItemGroupExists,
+        bool ItemTypeExists, bool SupplierExists)> GetReferenceExistenceAsync(ItemModel model)
+    {
+        const string sql = """
+            SELECT
+                EXISTS(SELECT 1 FROM Item_line WHERE item_line_id = @Item_Line_ID),
+                EXISTS(SELECT 1 FROM Item_group WHERE item_group_id = @Item_Group_ID),
+                EXISTS(SELECT 1 FROM Item_type WHERE item_type_id = @Item_Type_ID),
+                EXISTS(SELECT 1 FROM Supplier WHERE supplier_id = @Supplier_ID);
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+        var result = await connection.QuerySingleAsync<(long Line, long Group, long Type, long Supplier)>(
+            sql, new { model.Item_Line_ID, model.Item_Group_ID, model.Item_Type_ID, model.Supplier_ID });
+        return (result.Line != 0, result.Group != 0, result.Type != 0, result.Supplier != 0);
+    }
 }

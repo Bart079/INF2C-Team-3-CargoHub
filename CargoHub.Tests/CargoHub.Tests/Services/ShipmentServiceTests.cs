@@ -66,7 +66,7 @@ public class ShipmentServiceTests : IDisposable
 
     [Theory]
     [InlineData("Pending")]
-    [InlineData("Delivered")]
+    [InlineData("UnknownStatus")]
     public async Task CreateAsync_ThrowsWhenShipmentStatusIsInvalid(string status)
     {
         var shipment = CreateShipment();
@@ -206,6 +206,8 @@ public class ShipmentServiceTests : IDisposable
 
     [Theory]
     [InlineData("Scheduled", "Express", "Automated")]
+    [InlineData("Delivered", "Freight", "Manual")]
+    [InlineData("Transit", "Overnight", "Automated")]
     public async Task CreateAsync_AcceptsOtherSupportedOptions(
         string status,
         string shippingMethod,
@@ -303,6 +305,23 @@ public class ShipmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateOrdersAsync_EnumeratesInputOnlyOnce()
+    {
+        var shipment = await CreateStoredShipment();
+        var order = await _database.CreateOrder();
+        var enumerations = 0;
+        IEnumerable<int> OrderIds()
+        {
+            enumerations++;
+            yield return order.ID;
+        }
+
+        Assert.True(await _service.UpdateOrdersAsync(shipment.ID, OrderIds()));
+        Assert.Equal(1, enumerations);
+        Assert.Equal(new[] { order.ID }, (await _service.GetOrdersAsync(shipment.ID)).Items);
+    }
+
+    [Fact]
     public async Task UpdateOrdersAsync_UnknownOrder_ThrowsArgumentException()
     {
         var shipment = await CreateStoredShipment();
@@ -374,6 +393,30 @@ public class ShipmentServiceTests : IDisposable
         Assert.True(updated);
         Assert.Equal(7, savedInventory!.Quantity_Ordered);
         Assert.Equal(5, Assert.Single(savedItems).Amount);
+    }
+
+    [Fact]
+    public async Task UpdateItemsAsync_OrderedQuantityOverflow_ThrowsAndKeepsExistingState()
+    {
+        var item = await _database.CreateItem();
+        var shipment = await CreateStoredShipment();
+        var inventory = await InventoryAcces.Create(new InventoryModel
+        {
+            Item_ID = (int)item.ID,
+            Location_ID = (await _database.CreateLocation()).ID,
+            Quantity_On_Hand = 10,
+            Quantity_Ordered = int.MaxValue
+        });
+        await Shipment_itemAcces.ReplaceItemsForShipment(shipment.ID,
+            [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 2)]);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.UpdateItemsAsync(
+            shipment.ID, [new ShipmentItemModel(0, shipment.ID, (int)item.ID, 3)]));
+
+        var savedInventory = await InventoryAcces.GetById(inventory.ID);
+        Assert.Equal(int.MaxValue, savedInventory!.Quantity_Ordered);
+        var savedItems = await _service.GetItemsAsync(shipment.ID);
+        Assert.Equal(2, Assert.Single(savedItems.Items).Amount);
     }
 
     [Fact]
@@ -453,7 +496,7 @@ public class ShipmentServiceTests : IDisposable
             Order_ID = 1,
             Reference = "test-shipment",
             Shipment_Date = new DateTime(2026, 1, 2, 3, 4, 5),
-            Shipment_Type = "Parcel",
+            Shipment_Type = "Outgoing",
             Shipment_Status = "Transit",
             Carrier_Name = "Test Carrier",
             Shipping_Method = "Standard",

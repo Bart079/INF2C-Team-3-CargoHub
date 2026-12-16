@@ -437,4 +437,44 @@ public class ClientsApiTests : IDisposable
     }
 
     public void Dispose() => _context.Dispose();
+
+    [Fact]
+    public async Task Update_BodyIdOmittedOrMatching_IsAcceptedButMismatchIsRejected()
+    {
+        var model = await CreateClient();
+        var id = model.ID;
+        model.ID = 0;
+        var omitted = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.OK, omitted.StatusCode);
+
+        model.ID = id + 1;
+        var mismatch = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+
+        model.ID = -1;
+        var negative = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+        model.ID = id;
+        var matching = await _client.PutAsJsonAsync($"{Url}/{id}", model);
+        Assert.Equal(HttpStatusCode.OK, matching.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("+31 (0)6-12345678", true)]
+    [InlineData("(010) 123-4567", true)]
+    [InlineData("123-45", false)]
+    [InlineData("0612345678x", false)]
+    public async Task Update_PhoneFormats_AreValidatedConsistently(string phone, bool valid)
+    {
+        var model = await CreateClient();
+        var originalPhone = model.Contact_Phone;
+        model.Contact_Phone = phone;
+        var response = await _client.PutAsJsonAsync($"{Url}/{model.ID}", model);
+        Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+        var saved = await _client.GetFromJsonAsync<ClientModel>($"{Url}/{model.ID}");
+        Assert.NotNull(saved);
+        Assert.Equal(valid ? phone : originalPhone, saved.Contact_Phone);
+    }
+
 }

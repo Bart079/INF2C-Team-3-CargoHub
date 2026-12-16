@@ -1,21 +1,28 @@
 using Project.DataAccess;
+using Project.Common;
 //misschien 2 parameters nodig om te zoeken location id en item id
 public class InventoryService : IInventoryService
 {
-    private void ValidateInventory(InventoryModel model)
-{
-    ArgumentNullException.ThrowIfNull(model);
-    ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_On_Hand);
-    ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Expected);
-    ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Ordered);
-    ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Allocated);
+    private async Task ValidateInventoryAsync(InventoryModel model, int? routeId = null)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Item_ID);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(model.Location_ID);
+        ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_On_Hand);
+        ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Expected);
+        ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Ordered);
+        ArgumentOutOfRangeException.ThrowIfNegative(model.Quantity_Allocated);
 
-    if (ItemAcces.ValidatedById(model.Item_ID))
-        throw new ArgumentException("Item ID is not valid / existing.", nameof(model.Item_ID));
+        if (routeId.HasValue)
+            ValidationHelper.ValidateUpdateId(routeId.Value, model.ID);
 
-    if (LocationAcces.ValidatedById(model.Location_ID))
-        throw new ArgumentException("Location ID is not valid / existing.", nameof(model.Location_ID));
-}
+        var references = await InventoryAcces.GetReferenceExistenceAsync(model.Item_ID, model.Location_ID);
+        if (!references.ItemExists)
+            throw new ArgumentException("Item ID is not valid / existing.", nameof(model.Item_ID));
+
+        if (!references.LocationExists)
+            throw new ArgumentException("Location ID is not valid / existing.", nameof(model.Location_ID));
+    }
     public async Task<PaginationResponse<InventoryModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
         return await InventoryAcces.GetAll(pagination);
@@ -31,7 +38,7 @@ public class InventoryService : IInventoryService
 
     public async Task<InventoryModel> CreateAsync(InventoryModel model)
     {
-        ValidateInventory(model);
+        await ValidateInventoryAsync(model);
 
         return await InventoryAcces.Create(model);
     }
@@ -41,10 +48,7 @@ public class InventoryService : IInventoryService
         if (id <= 0)
         return false;
 
-        ValidateInventory(model);
-
-        if (id != model.ID)
-            throw new ArgumentException("The ID must match the model ID.", nameof(id));
+        await ValidateInventoryAsync(model, id);
 
         return await InventoryAcces.Update(id,model);
     }
