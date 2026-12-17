@@ -5,14 +5,17 @@ namespace CargoHub.Tests.Fakes;
 public class FakeEmailService : IEmailService
 {
     public List<EmailMessage> SentEmails { get; } = new();
-    public bool ShouldFail { get; set; }
+    public int? FailOnCall { get; set; }
+    private int _callCount = 0;
 
     public Task SendEmailAsync(
         string recipient,
         string subject,
         string body)
     {
-        if (ShouldFail)
+        _callCount++;
+
+        if (_callCount == FailOnCall)
         {
             throw new Exception("Email sending failed.");
         }

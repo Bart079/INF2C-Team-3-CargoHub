@@ -6,11 +6,17 @@ using Project.Logic.Interfaces;
 using Project.Logic.Services;
 using Microsoft.Extensions.Options;
 
+DotNetEnv.Env.Load(); //env lezer bij dotnetrun
+
 var builder = WebApplication.CreateBuilder(args);
 
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     AccountPermissionsMigration.Run();
+    
+    var floorManagerEmail = builder.Configuration["FloorManager:Email"];
+    FloorManagerMigration.Run(floorManagerEmail);
+
     ApiKeyEndpointPermissionsMigration.Run();
     ApiKeyCreationPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();

@@ -19,24 +19,31 @@ public class NotificationQueueService
 
         foreach (var notification in pendingNotifications)
         {
-            string subject = $"CargoHub - Blockage detected: {notification.ItemType}";
+            try
+            {
+                string subject = $"CargoHub - Blockage detected: {notification.ItemType}";
 
-            string body = $"""
-                A blockage has been detected in CargoHub.
+                string body = $"""
+                    A blockage has been detected in CargoHub.
 
-                Item type: {notification.ItemType}
-                Item ID: {notification.Item_ID}
-                Status: {notification.Item_Status}
-                Blockage duration: {notification.Blockage_Duration} minutes
-                Detected at: {notification.Detected_At}
-                """;
+                    Item type: {notification.ItemType}
+                    Item ID: {notification.Item_ID}
+                    Status: {notification.Item_Status}
+                    Blockage duration: {notification.Blockage_Duration} minutes
+                    Detected at: {notification.Detected_At}
+                    """;
 
-            await _emailService.SendEmailAsync(
-                emailperson,
-                subject,
-                body);
+                await _emailService.SendEmailAsync(
+                    emailperson,
+                    subject,
+                    body);
 
-            NotificationAcces.MarkAsSent(notification.ID);
+                NotificationAcces.MarkAsSent(notification.ID);        
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to send notification {notification.ID}: {ex.Message}");
+            }
         }
     }
 }

@@ -161,7 +161,14 @@ public class BlockageService : IBlockageService
 
         foreach (var item in allItems)
         {
-            await processItem(item);
+            try
+            {
+                await processItem(item);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to process item: {ex.Message}");
+            }
         }
     }
 }

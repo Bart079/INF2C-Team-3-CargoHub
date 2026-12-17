@@ -70,6 +70,48 @@ public class BlockageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckBlockages_ShipmentFails_ContinuesNextShipment()
+    {
+        //arrange
+        var firstShipment = await CreateStoredShipment();
+        var secondShipment = await CreateStoredShipment();
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        await connection.ExecuteAsync("""
+            UPDATE Shipment
+            SET status_updated_at = @date;
+            """,
+            new { date = DateTime.UtcNow.AddMinutes(-20) });
+
+        //maak databasefout bij het aanmaken van notificatie voor de eerste shipment
+        await connection.ExecuteAsync($"""
+            CREATE TRIGGER FailFirstShipmentNotification
+            BEFORE INSERT ON Notification
+            WHEN NEW.itemtype = 'Shipment'
+            AND NEW.item_id = {firstShipment.ID}
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated database error');
+            END;
+            """);
+
+        //act
+        await _service.CheckBlockagesAsync();
+
+        //assert
+        var notifications = await NotificationAcces.GetAll();
+
+        Assert.DoesNotContain(notifications, notification =>
+            notification.Item_ID == firstShipment.ID &&
+            notification.ItemType == NotificationItemType.Shipment);
+
+        Assert.Contains(notifications, notification =>
+            notification.Item_ID == secondShipment.ID &&
+            notification.ItemType == NotificationItemType.Shipment);
+    }
+
+    [Fact]
     public async Task CheckBlockage_ShipmentBlocked_CreatesNotification()
     {
     //arrange

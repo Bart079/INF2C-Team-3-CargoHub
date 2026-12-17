@@ -15,6 +15,7 @@ services:
       Resend__Enable: ${RESEND_ENABLE:-false}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       Resend__FromEmail: ${RESEND_FROM_EMAIL:-test@hoofr.dev}
+      FloorManager__Email: ${FLOOR_MANAGER_EMAIL:-}
 
     volumes:
       - cargohub-data:/app/data

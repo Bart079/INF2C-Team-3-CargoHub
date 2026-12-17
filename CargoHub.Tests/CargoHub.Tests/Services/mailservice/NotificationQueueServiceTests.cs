@@ -49,8 +49,6 @@ public class NotificationQueueServiceTests : IDisposable
         var savedNotification = await NotificationAcces.GetById(createdNotification.ID);
 
         Assert.True(savedNotification!.Is_Sent);
-
-        Assert.True(savedNotification!.Is_Sent);
     }
 
     [Fact] //nietversturen
@@ -103,11 +101,11 @@ public class NotificationQueueServiceTests : IDisposable
         Assert.True(result!.Is_Sent);
     }
 
-    [Fact] //emailversturenfail
-    public async Task ProcessQueueAsync_EmailFails_NotificationRemainsUnsent()
+    [Fact] //emailversturenfail 2e failed niet 
+    public async Task ProcessQueueAsync_FirstEmailFails_TheNextGetsSended()
     {
         //arrange
-        var notification = new NotificationModel
+        var notification1 = new NotificationModel
         {
             ItemType = NotificationItemType.Shipment,
             Item_ID = 1,
@@ -116,17 +114,32 @@ public class NotificationQueueServiceTests : IDisposable
             Item_Status = "Transit"
         };
 
-        var savedNotification = await NotificationAcces.Create(notification);
+        var notification2 = new NotificationModel
+        {
+            ItemType = NotificationItemType.Order,
+            Item_ID = 2,
+            Detected_At = DateTime.UtcNow,
+            Blockage_Duration = 25,
+            Item_Status = "Processing"
+        };
 
-        _fakeEmailService.ShouldFail = true;
+        var saved1 = await NotificationAcces.Create(notification1);
+        var saved2 = await NotificationAcces.Create(notification2);
 
-        //act, assert
-        await Assert.ThrowsAsync<Exception>(
-            () => _service.ProcessQueueAsync("test@gmail.com"));
+        _fakeEmailService.FailOnCall = 1;
+        //act
+        await _service.ProcessQueueAsync("test@gmail.com");
+        //assertt
+        Assert.Single(_fakeEmailService.SentEmails);
 
-        var result = await NotificationAcces.GetById(savedNotification.ID);
+        var result1 = await NotificationAcces.GetById(saved1.ID);
+        var result2 = await NotificationAcces.GetById(saved2.ID);
 
-        Assert.False(result!.Is_Sent);
+        Assert.False(result1!.Is_Sent);
+        Assert.True(result2!.Is_Sent);
+
+        Assert.Equal(2, _fakeEmailService.SentEmails.Count + 1);
+        Assert.Equal("CargoHub - Blockage detected: Order", _fakeEmailService.SentEmails[0].Subject);
     }
 
     [Fact] //meerderenotificatiesversturen
