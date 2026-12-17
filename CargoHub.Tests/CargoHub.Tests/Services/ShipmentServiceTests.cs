@@ -242,6 +242,23 @@ public class ShipmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_DeliveredStatus_AcceptsStatus()
+    {
+        // Arrange
+        var shipment = await CreateStoredShipment();
+        shipment.Shipment_Status = "Delivered";
+
+        // Act
+        var updated = await _service.UpdateAsync(shipment.ID, shipment);
+        var saved = await _service.GetByIdAsync(shipment.ID);
+
+        // Assert
+        Assert.True(updated);
+        Assert.NotNull(saved);
+        Assert.Equal("Delivered", saved.Shipment_Status);
+    }
+
+    [Fact]
     public async Task UpdateAsync_UnknownShipment_ReturnsFalse()
     {
         var shipment = CreateShipment();
