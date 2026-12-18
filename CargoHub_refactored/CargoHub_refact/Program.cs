@@ -22,6 +22,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     SwaggerAccountPermissionsMigration.Run();
     RateLimitConfigurationMigration.Run();
     NotificationAndRowStatusMigration.Run();
+    NotificationSettingsMigration.Run();
     builder.Services.AddHostedService<BlockageBackgroundService>();
     ApiKeyManagementMigration.Run();
 }

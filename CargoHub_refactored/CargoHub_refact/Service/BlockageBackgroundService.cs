@@ -2,17 +2,22 @@ using Microsoft.Extensions.Options;
 using Project.Logic.Configuration;
 using Project.DataAccess;
 namespace Project.Logic.Services;
+using Microsoft.Extensions.Configuration;
 
 public class BlockageBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeSpan _interval;
 
-    public BlockageBackgroundService(
-        IServiceScopeFactory scopeFactory)
+    public BlockageBackgroundService(IServiceScopeFactory scopeFactory, IConfiguration configuration)
     {
         _scopeFactory = scopeFactory;
-        _interval = TimeSpan.FromMinutes(15);
+        var intervalMinutes = configuration.GetValue<int>("Blockage:CheckIntervalMinutes", 15);
+        if (intervalMinutes <= 0)
+        {
+            throw new InvalidOperationException("Blockage CheckIntervalMinutes must be greater than zero.");
+        };
+        _interval = TimeSpan.FromMinutes(intervalMinutes);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -31,17 +36,16 @@ public class BlockageBackgroundService : BackgroundService
 
                 if (resendOptions.Enable)
                 {
-                    var managers = await AccountAcces.GetByRole("manager");
-                    var manager = managers.FirstOrDefault();
-
-                    if (manager != null && !string.IsNullOrWhiteSpace(manager.Email))
+                    var managerEmail = await NotificationSettingsAcces.GetSelectedManagerEmail();
+                    if (!string.IsNullOrWhiteSpace(managerEmail))
                     {
                         var queueService = scope.ServiceProvider.GetRequiredService<NotificationQueueService>();
-                        await queueService.ProcessQueueAsync(manager.Email);
+
+                        await queueService.ProcessQueueAsync(managerEmail);
                     }
                     else
                     {
-                        Console.WriteLine("No floor manager account found");
+                        Console.WriteLine("No notification manager has been selected.");
                     }
                 }
             }

@@ -53,7 +53,8 @@ public static class FloorManagerMigration
             {
                 if (string.IsNullOrWhiteSpace(email))
                 {
-                    throw new InvalidOperationException("Floor manager email is missing from the configuration.");
+                    transaction.Commit();
+                    return;
                 }
 
                 Execute(

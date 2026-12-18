@@ -190,13 +190,6 @@ public class RateLimitManagementApiTests : IDisposable
     public async Task Restart_LoadsPersistedLimitBeforeFirstRequest()
     {
         await _database.PrepareLegacyMigrationsAsync();
-        await AccountAcces.Create(new AccountModel
-        {
-            Role = "manager",
-            Naam = "floormanager1",
-            Email = "test-floormanager@example.com"
-        }, _database.Path);
-
         var (admin, _) = await _database.CreateKeyAsync("admin", manage: true);
         var (key, _) = await _database.CreateKeyAsync();
         int id;

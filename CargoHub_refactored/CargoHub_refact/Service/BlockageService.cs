@@ -4,20 +4,24 @@ using Microsoft.Extensions.Configuration;
 
 public class BlockageService : IBlockageService
 {
-    private const int MaxBlockageDurationMinutes = 15;
+    private readonly int _maxBlockageDurationMinutes;
     private readonly DateTime _checkFromDate;
 
     public BlockageService(IConfiguration configuration)
     {
-        _checkFromDate = DateTime.Parse(
-            configuration["Blockage:CheckFromDate"]!
+        _maxBlockageDurationMinutes = configuration.GetValue<int>("Blockage: MaxDurationMinutes",15);
+        if (_maxBlockageDurationMinutes <= 0)
+        {
+            throw new InvalidOperationException("Blockage MaxDurationMinutes must be greater than zero.");
+        }
+        _checkFromDate = DateTime.Parse(configuration["Blockage:CheckFromDate"]!
         );
     }
     public async Task CheckBlockagesAsync()
     {
         //ophalen van alleen items die blokkades hebben, dezelfde status 15min en active notificaties
         var now = DateTime.UtcNow;
-        var blockageCutoff = now.AddMinutes(-MaxBlockageDurationMinutes);
+        var blockageCutoff = now.AddMinutes(-_maxBlockageDurationMinutes);
 
         //blokkades controleren SHIPMENTS
         await ProcessAllPagesAsync<ShipmentModel>(pagination => ShipmentAcces.GetBlockages(_checkFromDate, blockageCutoff, pagination),
@@ -38,7 +42,7 @@ public class BlockageService : IBlockageService
             
             var timeSinceLastUpdate = DateTime.UtcNow - shipment.Status_Updated_At;
 
-            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            if (timeSinceLastUpdate.TotalMinutes >= _maxBlockageDurationMinutes)
             {
                 if (!await NotificationAcces.Exists(
                     NotificationItemType.Shipment, shipment.ID, shipment.Shipment_Status))
@@ -75,7 +79,7 @@ public class BlockageService : IBlockageService
             
             var timeSinceLastUpdate = DateTime.UtcNow - order.Status_Updated_At;
 
-            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            if (timeSinceLastUpdate.TotalMinutes >= _maxBlockageDurationMinutes)
             {
                 if (!await NotificationAcces.Exists(
                     NotificationItemType.Order, order.ID, order.Order_Status))
@@ -113,7 +117,7 @@ public class BlockageService : IBlockageService
             
             var timeSinceLastUpdate = DateTime.UtcNow - transfer.Status_Updated_At;
 
-            if (timeSinceLastUpdate.TotalMinutes >= MaxBlockageDurationMinutes)
+            if (timeSinceLastUpdate.TotalMinutes >= _maxBlockageDurationMinutes)
             {
                 if (!await NotificationAcces.Exists(
                     NotificationItemType.Transfer, transfer.ID, transfer.Transfer_Status))
