@@ -25,7 +25,7 @@ public class OrderService : IOrderService
 
     public async Task<PaginationResponse<OrderModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await OrderAcces.GetAll(pagination);
+        return await OrderAcces.GetAll(pagination); 
     }
 
     public async Task<OrderModel?> GetByIdAsync(int id)

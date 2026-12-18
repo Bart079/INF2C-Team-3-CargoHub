@@ -11,6 +11,10 @@
 .env
 .env.*
 !.env.example
+
+# Local database
+/DataSources/cargohub.db
+
 # Operating system files
 .DS_Store
 Thumbs.db

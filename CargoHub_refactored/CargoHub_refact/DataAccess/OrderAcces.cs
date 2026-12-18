@@ -15,6 +15,7 @@ public static class OrderAcces
                 reference AS Reference,
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
                 shipping_notes AS Shipping_Notes,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
@@ -34,6 +35,33 @@ public static class OrderAcces
             idColumn: "ID");
     }
 
+    public static async Task<IEnumerable<OrderModel>> GetAllWithoutPaginationQuery()
+    {
+        const string sql = """
+            SELECT
+                order_id AS ID,
+                client_id AS Client_ID,
+                order_date AS Order_Date,
+                request_date AS Request_Date,
+                reference AS Reference,
+                customer_po_number AS Customer_PO_Number,
+                order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
+                shipping_notes AS Shipping_Notes,
+                warehouse_id AS Warehouse_ID,
+                ship_to_client_id AS Ship_To_Client_ID,
+                bill_to_client_id AS Bill_To_Client_ID,
+                created_at AS Created_At,
+                updated_at AS Updated_At
+            FROM "Order";
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await connection.QueryAsync<OrderModel>(sql);
+    }
+
     public static async Task<OrderModel?> GetById(int id)
     {
         const string sql = """
@@ -45,6 +73,7 @@ public static class OrderAcces
                 reference AS Reference,
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
+                status_updated_at AS Status_Updated_At,
                 shipping_notes AS Shipping_Notes,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
@@ -67,12 +96,12 @@ public static class OrderAcces
         const string sql = """
             INSERT INTO "Order" (
                 client_id, request_date, reference, customer_po_number,
-                order_status, shipping_notes, warehouse_id,
+                order_status,status_updated_at, shipping_notes, warehouse_id,
                 ship_to_client_id, bill_to_client_id, created_at, updated_at
             )
             VALUES (
                 @Client_ID, @Request_Date, @Reference, @Customer_PO_Number,
-                @Order_Status, @Shipping_Notes, @Warehouse_ID,
+                @Order_Status, CURRENT_TIMESTAMP, @Shipping_Notes, @Warehouse_ID,
                 @Ship_To_Client_ID, @Bill_To_Client_ID,
                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             );
@@ -101,7 +130,12 @@ public static class OrderAcces
                 warehouse_id = @Warehouse_ID,
                 ship_to_client_id = @Ship_To_Client_ID,
                 bill_to_client_id = @Bill_To_Client_ID,
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = CURRENT_TIMESTAMP,
+                status_updated_at = CASE
+                    WHEN order_status <> @Order_Status
+                    THEN CURRENT_TIMESTAMP
+                    ELSE status_updated_at
+                END
             WHERE order_id = @id;
             """;
 
@@ -203,6 +237,7 @@ public static class OrderAcces
                 reference TEXT NOT NULL,
                 customer_po_number TEXT NOT NULL,
                 order_status TEXT NOT NULL,
+                status_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 shipping_notes TEXT ,
                 warehouse_id INTEGER NOT NULL REFERENCES Warehouse(warehouse_id),
                 ship_to_client_id INTEGER NOT NULL REFERENCES Client(client_id),
@@ -249,6 +284,7 @@ public static class OrderAcces
                 customer_po_number AS Customer_PO_Number,
                 order_status AS Order_Status,
                 shipping_notes AS Shipping_Notes,
+                status_updated_at AS Status_Updated_At,
                 warehouse_id AS Warehouse_ID,
                 ship_to_client_id AS Ship_To_Client_ID,
                 bill_to_client_id AS Bill_To_Client_ID,
@@ -277,5 +313,56 @@ public static class OrderAcces
         await connection.OpenAsync();
 
         return await connection.QueryFirstOrDefaultAsync<bool>(sql, new { id });
+    }
+
+    public static async Task<PaginationResponse<OrderModel>> GetBlockages(
+        DateTime checkFromDate,
+        DateTime blockageCutoff,
+        PaginationQuery? pagination = null)
+    {
+        const string sql = """
+            SELECT
+                o.order_id AS ID,
+                o.client_id AS Client_ID,
+                o.order_date AS Order_Date,
+                o.request_date AS Request_Date,
+                o.reference AS Reference,
+                o.customer_po_number AS Customer_PO_Number,
+                o.order_status AS Order_Status,
+                o.status_updated_at AS Status_Updated_At,
+                o.shipping_notes AS Shipping_Notes,
+                o.warehouse_id AS Warehouse_ID,
+                o.ship_to_client_id AS Ship_To_Client_ID,
+                o.bill_to_client_id AS Bill_To_Client_ID,
+                o.created_at AS Created_At,
+                o.updated_at AS Updated_At
+            FROM "Order" o
+            WHERE
+            ( o.status_updated_at >= @CheckFromDate
+            AND o.status_updated_at <= @BlockageCutoff
+            AND LOWER(o.order_status) != 'shipped' )
+            OR EXISTS (
+                SELECT 1
+                FROM Notification n
+                WHERE n.itemtype = 'Order'
+                AND n.item_id = o.order_id
+                AND n.is_resolved = 0
+            );
+            """;
+
+        using var connection = DatabaseConnection.CreateConnection();
+        await connection.OpenAsync();
+
+        return await PaginationHelper.GetPageAsync<OrderModel>(
+            connection,
+            sql,
+            pagination,
+            new
+            {
+                CheckFromDate = checkFromDate,
+                BlockageCutoff = blockageCutoff
+            },
+            updatedAtColumn: "Updated_At",
+            idColumn: "ID");
     }
 }

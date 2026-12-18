@@ -1,17 +1,29 @@
 using Project.Middleware;
 using Project.Migrations;
 using Microsoft.OpenApi.Models;
+using Project.Logic.Configuration;
+using Project.Logic.Interfaces;
+using Project.Logic.Services;
+using Microsoft.Extensions.Options;
 
+DotNetEnv.Env.Load(); //env lezer bij dotnetrun
 
 var builder = WebApplication.CreateBuilder(args);
 
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     AccountPermissionsMigration.Run();
+    
+    var floorManagerEmail = builder.Configuration["FloorManager:Email"];
+    FloorManagerMigration.Run(floorManagerEmail);
+
     ApiKeyEndpointPermissionsMigration.Run();
     ApiKeyCreationPermissionsMigration.Run();
     SwaggerAccountPermissionsMigration.Run();
     RateLimitConfigurationMigration.Run();
+    NotificationAndRowStatusMigration.Run();
+    NotificationSettingsMigration.Run();
+    builder.Services.AddHostedService<BlockageBackgroundService>();
     ApiKeyManagementMigration.Run();
 }
 
@@ -56,6 +68,18 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 // Services
+builder.Services
+    .AddOptions<ResendOptions>()
+    .Bind(builder.Configuration.GetSection("Resend"))
+    .Validate(
+        options => !options.Enable ||
+            !string.IsNullOrWhiteSpace(options.ApiKey),
+            "Resend is enabled, but the API key is missing")
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
+builder.Services.AddScoped<IBlockageService, BlockageService>();
+builder.Services.AddScoped<NotificationQueueService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IRateLimitConfigurationManagementService, RateLimitConfigurationManagementService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();

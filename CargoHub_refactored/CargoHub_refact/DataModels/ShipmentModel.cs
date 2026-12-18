@@ -6,6 +6,7 @@ public class ShipmentModel
     public DateTime Shipment_Date { get; set; }
     public string Shipment_Type { get; set; } = "";
     public string Shipment_Status { get; set; } = "";
+    public DateTime Status_Updated_At { get; set; }
     public string Carrier_Name { get; set; } = "";
     public string Shipping_Method { get; set; } = "";
     public string Payment_Type { get; set; } = "";
@@ -21,6 +22,7 @@ public class ShipmentModel
         DateTime shipment_Date,
         string shipment_Type,
         string shipment_Status,
+        DateTime status_Updated_At,
         string carrier_Name,
         string shipping_Method,
         string payment_Type,
@@ -33,6 +35,7 @@ public class ShipmentModel
         Shipment_Date = shipment_Date;
         Shipment_Type = shipment_Type;
         Shipment_Status = shipment_Status;
+        Status_Updated_At = status_Updated_At;
         Carrier_Name = carrier_Name;
         Shipping_Method = shipping_Method;
         Payment_Type = payment_Type;

@@ -40,6 +40,9 @@ internal sealed class RateLimitConfigurationTestDatabase : IDisposable
     public async Task PrepareLegacyMigrationsAsync()
     {
         await CreateKeyAsync(appName: "Swagger");
+
+        _database.CreateSchema();
+
         AccountPermissionsMigration.Run(Path);
         ApiKeyEndpointPermissionsMigration.Run(Path);
         SwaggerAccountPermissionsMigration.Run(Path);

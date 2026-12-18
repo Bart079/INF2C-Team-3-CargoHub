@@ -255,7 +255,8 @@ public class RateLimitManagementApiTests : IDisposable
                 ["RateLimiting:WindowSeconds"] = "3600",
                 ["RateLimiting:SegmentsPerWindow"] = "1",
                 ["Performance:DiscordWebhookUrl"] = "",
-                ["Performance:ThresholdMs"] = "100000"
+                ["Performance:ThresholdMs"] = "100000",
+                ["Resend:Enable"] = "false"
             }));
             builder.ConfigureTestServices(services =>
             {
