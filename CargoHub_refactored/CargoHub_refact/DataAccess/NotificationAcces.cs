@@ -1,4 +1,5 @@
 namespace Project.DataAccess;
+using Microsoft.Data.Sqlite;
 
 public static class NotificationAcces
 {
@@ -15,7 +16,8 @@ public static class NotificationAcces
                 blockage_duration INTEGER NOT NULL,
                 item_status TEXT NOT NULL,
                 is_sent INTEGER NOT NULL DEFAULT 0,
-                is_resolved INTEGER NOT NULL DEFAULT 0
+                is_resolved INTEGER NOT NULL DEFAULT 0,
+                is_deleted INTEGER NOT NULL DEFAULT 0
             );";
 
         using (var connection = DatabaseConnection.CreateConnection(path))
@@ -53,7 +55,8 @@ public static class NotificationAcces
                 blockage_duration AS Blockage_Duration,
                 item_status AS Item_Status,
                 is_sent AS Is_Sent,
-                is_resolved AS Is_Resolved
+                is_resolved AS Is_Resolved,
+                is_deleted AS Is_Deleted
             FROM Notification;";
 
         using var connection = DatabaseConnection.CreateConnection();
@@ -76,7 +79,8 @@ public static class NotificationAcces
             Blockage_Duration = notification.Blockage_Duration,
             Item_Status = notification.Item_Status,
             Is_Sent = notification.Is_Sent,
-            Is_Resolved = notification.Is_Resolved
+            Is_Resolved = notification.Is_Resolved,
+            Is_Deleted = notification.Is_Deleted
         };
         notificationModels.Add(notificationModel);
         }
@@ -94,10 +98,12 @@ public static class NotificationAcces
                 blockage_duration AS Blockage_Duration,
                 item_status AS Item_Status,
                 is_sent AS Is_Sent,
-                is_resolved AS Is_Resolved
+                is_resolved AS Is_Resolved,
+                is_deleted AS Is_Deleted
             FROM Notification
             WHERE is_sent = 0
-            AND is_resolved = 0;
+            AND is_resolved = 0
+            AND is_deleted = 0;
             """;
 
         using var connection = DatabaseConnection.CreateConnection();
@@ -123,14 +129,16 @@ public static class NotificationAcces
                 Blockage_Duration = notification.Blockage_Duration,
                 Item_Status = notification.Item_Status,
                 Is_Sent = notification.Is_Sent,
-                Is_Resolved = notification.Is_Resolved
+                Is_Resolved = notification.Is_Resolved,
+                Is_Deleted = notification.Is_Deleted
             };
         });
     }
 
     public static async Task<NotificationModel?> GetById(int id)
     {
-        const string sql = """
+        const string sql = 
+        """
             SELECT
                 notification_id AS ID,
                 itemtype AS ItemType,
@@ -139,7 +147,8 @@ public static class NotificationAcces
                 blockage_duration AS Blockage_Duration,
                 item_status AS Item_Status,
                 is_sent AS Is_Sent,
-                is_resolved AS Is_Resolved
+                is_resolved AS Is_Resolved,
+                is_deleted AS Is_Deleted
             FROM Notification
             WHERE notification_id = @id;
             """;
@@ -166,7 +175,8 @@ public static class NotificationAcces
             Blockage_Duration = notificationDto.Blockage_Duration,
             Item_Status = notificationDto.Item_Status,
             Is_Sent = notificationDto.Is_Sent,
-            Is_Resolved = notificationDto.Is_Resolved
+            Is_Resolved = notificationDto.Is_Resolved,
+            Is_Deleted = notificationDto.Is_Deleted
         };
     }
 
@@ -177,11 +187,11 @@ public static class NotificationAcces
         const string sql = """
             INSERT INTO "Notification" (
                 itemtype, item_id, detected_at, blockage_duration,
-                item_status, is_sent, is_resolved
+                item_status, is_sent, is_resolved, is_deleted
             )
             VALUES (
                 @ItemType, @Item_ID, @Detected_At, @Blockage_Duration,
-                @Item_Status, @Is_Sent, @Is_Resolved
+                @Item_Status, @Is_Sent, @Is_Resolved, @Is_Deleted
             );
             SELECT last_insert_rowid();
             """;
@@ -196,7 +206,8 @@ public static class NotificationAcces
             Blockage_Duration = notification.Blockage_Duration,
             Item_Status = notification.Item_Status,
             Is_Sent = notification.Is_Sent,
-            Is_Resolved = notification.Is_Resolved
+            Is_Resolved = notification.Is_Resolved,
+            Is_Deleted = notification.Is_Deleted
         });
         return await GetById(id)
             ?? throw new InvalidOperationException("Created notification could not be retrieved.");
@@ -209,6 +220,7 @@ public static class NotificationAcces
                 WHERE itemtype = @itemType 
                 AND item_id = @itemId
                 AND is_resolved = 0
+                AND is_deleted = 0
                 AND item_status = @itemStatus
             )
             """;
@@ -245,11 +257,13 @@ public static class NotificationAcces
                 blockage_duration AS Blockage_Duration,
                 item_status AS Item_Status,
                 is_sent AS Is_Sent,
-                is_resolved AS Is_Resolved
+                is_resolved AS Is_Resolved,
+                is_deleted AS Is_Deleted
             FROM Notification
             WHERE item_id = @itemId
             AND itemtype = @itemType
-            AND is_resolved = 0;
+            AND is_resolved = 0
+            AND is_deleted = 0;
             """;
 
     using var connection = DatabaseConnection.CreateConnection();
@@ -273,13 +287,15 @@ public static class NotificationAcces
             Blockage_Duration = notificationDto.Blockage_Duration,
             Item_Status = notificationDto.Item_Status,
             Is_Sent = notificationDto.Is_Sent,
-            Is_Resolved = notificationDto.Is_Resolved
+            Is_Resolved = notificationDto.Is_Resolved,
+            Is_Deleted = notificationDto.Is_Deleted
         };
     }
 
     public static void MarkAsSent(int id)
     {
-        const string sql = """
+        const string sql = 
+        """
             UPDATE Notification
             SET is_sent = 1
             WHERE notification_id = @id;
@@ -289,5 +305,22 @@ public static class NotificationAcces
         connection.Open();
 
         connection.Execute(sql, new { id });
+    }
+
+    public static async Task MarkAsDeleted(NotificationItemType itemType, int itemId, SqliteConnection connection, SqliteTransaction transaction)
+    {
+        const string sql = 
+        """
+            UPDATE Notification
+            SET is_deleted = 1
+            WHERE itemtype = @itemType
+            AND item_id = @itemId
+            AND is_deleted = 0;
+            """;
+
+        await connection.ExecuteAsync(
+            sql,
+            new { itemType = itemType.ToString(), itemId },
+            transaction);
     }
 }

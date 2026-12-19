@@ -8,6 +8,7 @@ public class NotificationDto
     public string Item_Status {get;set;} = string.Empty;
     public bool Is_Sent { get; set; } = false;
     public bool Is_Resolved { get; set; } = false;
+    public bool Is_Deleted { get; set; } = false;
 
     public NotificationDto() {}
     public NotificationDto(

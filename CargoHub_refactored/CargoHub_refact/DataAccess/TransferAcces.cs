@@ -165,17 +165,36 @@ public static class TransferAcces
 
     public static async Task<bool> Delete(int id)
     {
-        const string sql = @"
+        const string sql = """
             DELETE FROM Transfer
-            WHERE transfer_id = @id;";
+            WHERE transfer_id = @id;
+            """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
+        using var transaction = await connection.BeginTransactionAsync();
 
-        var rowsAffected = await connection.ExecuteAsync(sql, new { id });
-        return rowsAffected > 0;
+        try
+        {
+            await NotificationAcces.MarkAsDeleted(
+                NotificationItemType.Transfer,
+                id,
+                connection,
+                (SqliteTransaction)transaction);
+
+            var rowsAffected = await connection.ExecuteAsync(
+                sql, new { id }, transaction);
+
+            await transaction.CommitAsync();
+
+            return rowsAffected > 0;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
-
     public static async Task<PaginationResponse<TransferItemModel>> GetItems(
         int id, PaginationQuery? pagination = null)
     {
@@ -190,7 +209,6 @@ public static class TransferAcces
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-
         return await PaginationHelper.GetPageAsync<TransferItemModel>(
             connection,
             sql,

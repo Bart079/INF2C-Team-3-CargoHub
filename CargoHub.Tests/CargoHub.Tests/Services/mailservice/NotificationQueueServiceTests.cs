@@ -25,10 +25,12 @@ public class NotificationQueueServiceTests : IDisposable
     public async Task ProcessQueueAsync_PendingNotification_SendsEmail()
     {
         // Arrange
+        var shipment = await _database.CreateShipment();
+
         var notification = new NotificationModel
         {
             ItemType = NotificationItemType.Shipment,
-            Item_ID = 1,
+            Item_ID = shipment.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 20,
             Item_Status = "Transit"
@@ -74,14 +76,39 @@ public class NotificationQueueServiceTests : IDisposable
         Assert.Empty(_fakeEmailService.SentEmails);
     }
 
-    [Fact] //geendubbelemail
-    public async Task ProcessQueueAsync_AlreadySentNotification_DoesNotSendAgain()
+    [Fact]
+    public async Task ProcessQueueAsync_DeletedNotification_DoesNotSendEmail()
     {
-        //arrange
+        // Arrange
         var notification = new NotificationModel
         {
             ItemType = NotificationItemType.Shipment,
             Item_ID = 1,
+            Detected_At = DateTime.UtcNow,
+            Blockage_Duration = 20,
+            Item_Status = "Transit",
+            Is_Deleted = true
+        };
+
+        await NotificationAcces.Create(notification);
+
+        // Act
+        await _service.ProcessQueueAsync("test@gmail.com");
+
+        // Assert
+        Assert.Empty(_fakeEmailService.SentEmails);
+    }
+
+    [Fact] //geendubbelemail
+    public async Task ProcessQueueAsync_AlreadySentNotification_DoesNotSendAgain()
+    {
+        //arrange
+        var shipment = await _database.CreateShipment();
+
+        var notification = new NotificationModel
+        {
+            ItemType = NotificationItemType.Shipment,
+            Item_ID = shipment.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 20,
             Item_Status = "Transit"
@@ -105,10 +132,13 @@ public class NotificationQueueServiceTests : IDisposable
     public async Task ProcessQueueAsync_FirstEmailFails_TheNextGetsSended()
     {
         //arrange
+        var shipment = await _database.CreateShipment();
+        var order = await _database.CreateOrder();
+
         var notification1 = new NotificationModel
         {
             ItemType = NotificationItemType.Shipment,
-            Item_ID = 1,
+            Item_ID = shipment.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 20,
             Item_Status = "Transit"
@@ -117,7 +147,7 @@ public class NotificationQueueServiceTests : IDisposable
         var notification2 = new NotificationModel
         {
             ItemType = NotificationItemType.Order,
-            Item_ID = 2,
+            Item_ID = order.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 25,
             Item_Status = "Processing"
@@ -146,10 +176,13 @@ public class NotificationQueueServiceTests : IDisposable
     public async Task ProcessQueueAsync_MultiplePendingNotifications_SendsAllEmails()
     {
         //arrange
+        var shipment = await _database.CreateShipment();
+        var order = await _database.CreateOrder();
+
         var notification1 = new NotificationModel
         {
             ItemType = NotificationItemType.Shipment,
-            Item_ID = 1,
+            Item_ID = shipment.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 20,
             Item_Status = "Transit"
@@ -158,7 +191,7 @@ public class NotificationQueueServiceTests : IDisposable
         var notification2 = new NotificationModel
         {
             ItemType = NotificationItemType.Order,
-            Item_ID = 2,
+            Item_ID = order.ID,
             Detected_At = DateTime.UtcNow,
             Blockage_Duration = 25,
             Item_Status = "Processing"

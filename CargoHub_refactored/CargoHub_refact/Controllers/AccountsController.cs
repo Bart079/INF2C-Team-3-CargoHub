@@ -76,7 +76,7 @@ public class AccountsController : ControllerBase
 
     // PUT: api/v2/Accounts/5/notification-receiver
     [HttpPut("{id:int}/notification-receiver")]
-    public async Task<IActionResult> SetNotificationRecipient(int id)
+    public async Task<IActionResult> SetNotificationReceiver(int id)
     {
         if (id <= 0)
             return BadRequest("Invalid account ID.");
@@ -90,6 +90,21 @@ public class AccountsController : ControllerBase
         {
             message = "Notification receiver updated.",
             managerId = id
+        });
+    }
+
+    [HttpGet("notification-receiver")]
+    public async Task<IActionResult> GetNotificationReceiver()
+    {
+        var managerId = await NotificationSettingsAcces.GetSelectedManagerId();
+
+        if (managerId == null)
+        {
+            return NotFound("No notification receiver is configured.");
+        }
+        return Ok(new
+        {
+            managerId
         });
     }
 

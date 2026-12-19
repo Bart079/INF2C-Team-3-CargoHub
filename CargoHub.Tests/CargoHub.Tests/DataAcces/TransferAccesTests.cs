@@ -135,6 +135,7 @@ public class TransferAccesTests
             TransferAcces.CreateTable(Path);
             Transfer_itemAcces.CreateTable(Path);
             InventoryAcces.CreateTable(Path);
+            NotificationAcces.CreateTable(Path);
         }
 
         public void Dispose()

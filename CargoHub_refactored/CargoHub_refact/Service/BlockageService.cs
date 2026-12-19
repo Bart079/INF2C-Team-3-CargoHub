@@ -9,7 +9,7 @@ public class BlockageService : IBlockageService
 
     public BlockageService(IConfiguration configuration)
     {
-        _maxBlockageDurationMinutes = configuration.GetValue<int>("Blockage: MaxDurationMinutes",15);
+        _maxBlockageDurationMinutes = configuration.GetValue<int>("Blockage:MaxDurationMinutes",15);
         if (_maxBlockageDurationMinutes <= 0)
         {
             throw new InvalidOperationException("Blockage MaxDurationMinutes must be greater than zero.");

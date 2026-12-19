@@ -4,7 +4,8 @@ public static class NotificationSettingsAcces
 {
     public static void CreateTable(string? path = null)
     {
-        const string sql = """
+        const string sql = 
+            """
             CREATE TABLE IF NOT EXISTS NotificationSettings (
                 setting_id INTEGER PRIMARY KEY CHECK (setting_id = 1),
                 notification_manager_id INTEGER,
@@ -25,7 +26,8 @@ public static class NotificationSettingsAcces
 
     public static async Task<int?> GetSelectedManagerId(string? path = null)
     {
-        const string sql = """
+        const string sql = 
+            """
             SELECT notification_manager_id
             FROM NotificationSettings
             WHERE setting_id = 1;
@@ -48,7 +50,8 @@ public static class NotificationSettingsAcces
 
         try
         {
-            const string checkSql = """
+            const string checkSql = 
+                """
                 SELECT COUNT(*)
                 FROM Account
                 WHERE account_id = @managerId
@@ -66,7 +69,8 @@ public static class NotificationSettingsAcces
                 return false;
             }
 
-            const string updateSql = """
+            const string updateSql = 
+                """
                 UPDATE NotificationSettings
                 SET notification_manager_id = @managerId
                 WHERE setting_id = 1;
@@ -89,7 +93,8 @@ public static class NotificationSettingsAcces
 
     public static async Task<string?> GetSelectedManagerEmail(string? path = null)
     {
-        const string sql = """
+        const string sql = 
+            """
             SELECT Account.email
             FROM NotificationSettings
             JOIN Account

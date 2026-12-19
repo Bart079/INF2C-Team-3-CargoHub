@@ -182,16 +182,35 @@ public static async Task<IEnumerable<ShipmentModel>> GetAllWithoutPaginationQuer
 
     public static async Task<bool> Delete(int shipmentId)
     {
-        const string sql = @"
+        const string sql = """
             DELETE FROM Shipment
-            WHERE shipment_id = @shipmentId;";
+            WHERE shipment_id = @shipmentId;
+            """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
+        using var transaction = await connection.BeginTransactionAsync();
 
-        var rowsAffected = await connection.ExecuteAsync(sql, new { shipmentId });
+        try
+        {
+            await NotificationAcces.MarkAsDeleted(
+                NotificationItemType.Shipment,
+                shipmentId,
+                connection,
+                (SqliteTransaction)transaction);
 
-        return rowsAffected > 0;
+            var rowsAffected = await connection.ExecuteAsync(
+                sql, new { shipmentId }, transaction);
+
+            await transaction.CommitAsync();
+
+            return rowsAffected > 0;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public static async Task<PaginationResponse<int>> GetOrders(

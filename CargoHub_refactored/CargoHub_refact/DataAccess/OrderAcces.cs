@@ -148,11 +148,32 @@ public static class OrderAcces
 
     public static async Task<bool> Delete(int id)
     {
-        const string sql = """DELETE FROM "Order" WHERE order_id = @id;""";
+        const string sql = 
+        """
+            DELETE FROM "Order" 
+            WHERE order_id = @id;
+            """;
 
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
-        return await connection.ExecuteAsync(sql, new { id }) > 0;
+        using var transaction = await connection.BeginTransactionAsync();
+
+        try
+        {
+            await NotificationAcces.MarkAsDeleted(NotificationItemType.Order, id, connection, (SqliteTransaction)transaction);
+
+            var rowsAffected = await connection.ExecuteAsync(
+                sql, new { id }, transaction);
+
+            await transaction.CommitAsync();
+
+            return rowsAffected > 0;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public static async Task<PaginationResponse<OrderItemModel>> GetItems(

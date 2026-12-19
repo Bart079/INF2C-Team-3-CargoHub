@@ -20,6 +20,15 @@ public static class NotificationAndRowStatusMigration
             );
             """);
 
+        if (TableExists(connection, transaction, "Notification") &&
+            !ColumnExists(connection, transaction, "Notification", "is_deleted"))
+        {
+            Execute(connection, transaction, """
+                ALTER TABLE Notification
+                ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0;
+                """);
+        }
+
         if (Scalar<bool>(
                 connection,
                 transaction,
@@ -48,7 +57,8 @@ public static class NotificationAndRowStatusMigration
             blockage_duration INTEGER NOT NULL,
             item_status TEXT NOT NULL,
             is_sent INTEGER NOT NULL DEFAULT 0,
-            is_resolved INTEGER NOT NULL DEFAULT 0
+            is_resolved INTEGER NOT NULL DEFAULT 0,
+            is_deleted INTEGER NOT NULL DEFAULT 0
             );
             """);
 
