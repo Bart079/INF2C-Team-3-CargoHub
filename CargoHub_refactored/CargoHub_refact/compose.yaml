@@ -10,6 +10,13 @@ services:
       Performance__LogDirectory: /app/data/performance
       Performance__ThresholdMs: ${PERFORMANCE_THRESHOLD_MS:-300}
       Performance__DiscordWebhookUrl: ${PERFORMANCE_DISCORD_WEBHOOK_URL:-}
+      Blockage__CheckFromDate: "2026-12-08T00:00:00"
+      Resend__Enable: ${RESEND_ENABLE:-false}
+      Resend__ApiKey: ${RESEND_API_KEY:-}
+      Resend__FromEmail: ${RESEND_FROM_EMAIL:-}
+      FloorManager__Email: ${FLOOR_MANAGER_EMAIL:-}
+      Blockage__MaxDurationMinutes: ${BLOCKAGE_MAX_DURATION_MINUTES:-15}
+      Blockage__CheckIntervalMinutes: ${BLOCKAGE_CHECK_INTERVAL_MINUTES:-15}
     volumes:
       - cargohub-data:/app/data
       - access-logs:/app/Logs/Access

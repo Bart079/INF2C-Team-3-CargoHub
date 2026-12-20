@@ -126,6 +126,7 @@ public class ShipmentAccesTests
             }
 
             ShipmentAcces.CreateTable(Path);
+            NotificationAcces.CreateTable(Path);
         }
 
         public void Dispose()

@@ -75,6 +75,7 @@ public sealed class AccessTestDatabase : IDisposable
         Transfer_itemAcces.CreateTable(path);
         ShipmentAcces.CreateTable(path);
         Shipment_itemAcces.CreateTable(path);
+        NotificationAcces.CreateTable(path);
     }
 
     public Task<AccountModel> CreateAccount()
@@ -291,6 +292,24 @@ public sealed class AccessTestDatabase : IDisposable
             Bill_To_Client_ID = clientId
         });
     }
+
+    public async Task<ShipmentModel> CreateShipment()
+    {
+        var order = await CreateOrder();
+
+        return await ShipmentAcces.Create(new ShipmentModel
+        {
+            Order_ID = order.ID,
+            Reference = $"SHIPMENT-{Guid.NewGuid():N}",
+            Shipment_Date = DateTime.UtcNow,
+            Shipment_Type = "Parcel",
+            Shipment_Status = "Pending",
+            Carrier_Name = "Test Carrier",
+            Shipping_Method = "Road",
+            Payment_Type = "Prepaid"
+        });
+    }
+
 
     public void Dispose()
     {

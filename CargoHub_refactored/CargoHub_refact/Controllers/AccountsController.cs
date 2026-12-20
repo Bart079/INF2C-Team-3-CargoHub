@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Project.Middleware;
-
+using Project.DataAccess;
 
 [ApiController]
 [Route("api/v2/Accounts")]
@@ -72,6 +72,40 @@ public class AccountsController : ControllerBase
             return NotFound();
 
         return Ok();
+    }
+
+    // PUT: api/v2/Accounts/5/notification-receiver
+    [HttpPut("{id:int}/notification-receiver")]
+    public async Task<IActionResult> SetNotificationReceiver(int id)
+    {
+        if (id <= 0)
+            return BadRequest("Invalid account ID.");
+
+        var updated = await NotificationSettingsAcces.SetSelectedManager(id);
+
+        if (!updated)
+            return BadRequest("The selected account does not exist or is not a manager.");
+
+        return Ok(new
+        {
+            message = "Notification receiver updated.",
+            managerId = id
+        });
+    }
+
+    [HttpGet("notification-receiver")]
+    public async Task<IActionResult> GetNotificationReceiver()
+    {
+        var managerId = await NotificationSettingsAcces.GetSelectedManagerId();
+
+        if (managerId == null)
+        {
+            return NotFound("No notification receiver is configured.");
+        }
+        return Ok(new
+        {
+            managerId
+        });
     }
 
     // DELETE: api/v2/accounts/1

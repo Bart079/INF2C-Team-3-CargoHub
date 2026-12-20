@@ -65,6 +65,25 @@ public static class AccountAcces
         await connection.OpenAsync();
         return await connection.QueryFirstOrDefaultAsync<AccountModel>(sql, new { id });
     }
+
+        public static async Task<IEnumerable<AccountModel>> GetByRole(string role, string? path = null)
+    {
+        const string sql = @"
+            SELECT
+                account_id AS AccountId,
+                role AS Role,
+                naam AS Naam,
+                email AS Email
+            FROM Account
+            WHERE role = @Role;";
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+
+        return await connection.QueryAsync<AccountModel>(
+            sql,
+            new { Role = role });
+    }
     public static async Task<AccountModel> Create(
         AccountModel model,
         string? path = null)
