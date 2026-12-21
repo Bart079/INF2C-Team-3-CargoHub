@@ -1,9 +1,10 @@
 using Project.DataAccess;
 using Project.Common;
-public class ClientService : IClientService
+
+public class ClientService(ClientAcces clients) : IClientService
 {
-private void ValidateClient(ClientModel model)
-{
+    private static void ValidateClient(ClientModel model)
+    {
         ArgumentNullException.ThrowIfNull(model);
 
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Name);
@@ -15,37 +16,37 @@ private void ValidateClient(ClientModel model)
         ArgumentException.ThrowIfNullOrWhiteSpace(model.Contact_Name);
         ValidationHelper.ValidateEmail(model.Contact_Email, nameof(model.Contact_Email));
         ValidationHelper.ValidatePhoneNumber(model.Contact_Phone, nameof(model.Contact_Phone));
-}
+    }
 
     public async Task<PaginationResponse<ClientModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await ClientAcces.GetAll(pagination);
+        return await clients.GetAll(pagination);
     }
 
     public async Task<ClientModel?> GetByIdAsync(int id)
     {
         if (id <= 0)
-        return null;
+            return null;
 
-        return await ClientAcces.GetById(id);
+        return await clients.GetById(id);
     }
 
     public async Task<ClientModel> CreateAsync(ClientModel model)
     {
         ValidateClient(model);
 
-        return await ClientAcces.Create(model);
+        return await clients.Create(model);
     }
 
     public async Task<bool> UpdateAsync(int id, ClientModel model)
     {
         if (id <= 0)
-        return false;
+            return false;
 
         ValidateClient(model);
         ValidationHelper.ValidateUpdateId(id, model.ID);
 
-        return await ClientAcces.Update(id,model);
+        return await clients.Update(id, model);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -53,7 +54,7 @@ private void ValidateClient(ClientModel model)
         if (id <= 0)
             return false;
 
-        return await ClientAcces.Delete(id);
+        return await clients.Delete(id);
     }
 
     public async Task<PaginationResponse<OrderModel>> GetOrdersAsync(int id, PaginationQuery? pagination = null)
@@ -61,7 +62,7 @@ private void ValidateClient(ClientModel model)
         if (id <= 0)
             throw new ArgumentOutOfRangeException(nameof(id));
 
-        var client = await ClientAcces.GetById(id);
+        var client = await clients.GetById(id);
 
         if (client == null)
             throw new KeyNotFoundException("Client not found.");

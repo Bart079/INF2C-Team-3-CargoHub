@@ -1,6 +1,9 @@
+using Project.DataAccess;
+using Project.Encryption;
+
 public class ClientServiceTests
 {
-    private readonly ClientService _service = new();
+    private readonly ClientService _service = new(new ClientAcces(new EncryptionService(new TestKeyProvider())));
 
     private static ClientModel ValidClient()
     {

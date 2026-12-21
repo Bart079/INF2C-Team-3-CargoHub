@@ -95,7 +95,7 @@ public class RateLimitingApiTests : IDisposable
         using var blocked = await SendAsync(client, Clients, key, HttpMethod.Post, ValidClient());
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         // De afgewezen POST mag geen nieuwe client in de database hebben opgeslagen.
-        var result = await ClientAcces.GetAll(null);
+        var result = await ClientAcces.ForLegacyDatabase().GetAll();
         Assert.Equal(3, result.TotalItems);
     }
 
@@ -108,7 +108,7 @@ public class RateLimitingApiTests : IDisposable
         var key = await CreateKeyAsync();
         var ids = new List<int>();
         for (int i = 0; i < 4; i++)
-            ids.Add((await ClientAcces.Create(ValidClient())).ID);
+            ids.Add((await ClientAcces.ForLegacyDatabase().Create(ValidClient())).ID);
 
         foreach (var id in ids.Take(3))
             await AssertStatusAsync(client, $"{Clients}/{id}", key, HttpStatusCode.OK);

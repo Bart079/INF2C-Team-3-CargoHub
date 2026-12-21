@@ -9,7 +9,7 @@ public class ServiceValidationRegressionTests
         database.CreateSchema();
 
         await Assert.ThrowsAsync<KeyNotFoundException>(
-            () => new ClientService().GetOrdersAsync(1));
+            () => new ClientService(ClientAcces.ForLegacyDatabase()).GetOrdersAsync(1));
     }
 
     [Fact]

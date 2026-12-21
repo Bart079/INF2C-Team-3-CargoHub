@@ -1,3 +1,4 @@
+using Project.DataAccess;
 using Project.Middleware;
 using Project.Migrations;
 using Microsoft.OpenApi.Models;
@@ -85,6 +86,8 @@ builder.Services.AddScoped<IRateLimitConfigurationManagementService, RateLimitCo
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IApiKeyManagementService, ApiKeyManagementService>();
 builder.Services.AddScoped<IApiKeyProfileService, ApiKeyProfileService>();
+// Gebruik de bestaande opslag tot sleutelbeheer (#255) en migratie (#151) klaar zijn.
+builder.Services.AddScoped(_ => ClientAcces.ForLegacyDatabase());
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();

@@ -1,8 +1,49 @@
+using Project.Encryption;
+
 namespace Project.DataAccess;
 
-public static class ClientAcces
+public sealed class ClientAcces
 {
     private const string _Table = "Client";
+
+    private readonly IEncryptionService? _encryption;
+
+    public ClientAcces(IEncryptionService encryption)
+    {
+        ArgumentNullException.ThrowIfNull(encryption);
+        _encryption = encryption;
+    }
+
+    // Alleen voor de bestaande database tot de migratie in #151.
+    private ClientAcces() { }
+    public static ClientAcces ForLegacyDatabase() => new();
+
+    // Gebruik dezelfde veldnamen bij lezen, schrijven en migreren.
+    // Een kopie houdt het originele model van de aanroeper intact.
+    private static ClientModel MapFields(ClientModel client, Func<string, string, string> transform)
+    {
+        return new ClientModel
+        {
+            ID = client.ID,
+            Name = transform(client.Name, "Client.name"),
+            Address = transform(client.Address, "Client.address"),
+            City = transform(client.City, "Client.city"),
+            Zip_Code = transform(client.Zip_Code, "Client.zip_code"),
+            Province = transform(client.Province, "Client.province"),
+            Country = transform(client.Country, "Client.country"),
+            Contact_Name = transform(client.Contact_Name, "Client.contact_name"),
+            Contact_Phone = transform(client.Contact_Phone, "Client.contact_phone"),
+            Contact_Email = transform(client.Contact_Email, "Client.contact_email"),
+            Created_At = client.Created_At,
+            Updated_At = client.Updated_At
+        };
+    }
+
+    private ClientModel ForStorage(ClientModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Encrypt(value, field));
+
+    private ClientModel ForResponse(ClientModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Decrypt(value, field));
 
     public static void CreateTable(string? path = null)
     {
@@ -47,7 +88,7 @@ public static class ClientAcces
         CreateTable(path);
     }
 
-    public static async Task<PaginationResponse<ClientModel>> GetAll(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<ClientModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -68,15 +109,21 @@ public static class ClientAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPageAsync<ClientModel>(
+        var page = await PaginationHelper.GetPageAsync<ClientModel>(
             connection,
             sql,
             pagination,
             updatedAtColumn: "Updated_At",
             idColumn: "ID"
         );
+
+        if (_encryption is not null)
+            page.Items = page.Items.Select(ForResponse).ToArray();
+
+        return page;
     }
-    public static async Task<ClientModel?> GetById(int id)
+
+    public async Task<ClientModel?> GetById(int id)
     {
         const string sql = @"
             SELECT
@@ -98,9 +145,10 @@ public static class ClientAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryFirstOrDefaultAsync<ClientModel>(sql, new { id });
+        var client = await connection.QueryFirstOrDefaultAsync<ClientModel>(sql, new { id });
+        return client is null ? null : ForResponse(client);
     }
-    public static async Task<ClientModel> Create(ClientModel model)
+    public async Task<ClientModel> Create(ClientModel model)
     {
         const string sql = @"
             INSERT INTO Client (
@@ -121,14 +169,14 @@ public static class ClientAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        var id = await connection.QuerySingleAsync<int>(sql, model);
+        var id = await connection.QuerySingleAsync<int>(sql, ForStorage(model));
 
         return await GetById(id)
             ?? throw new InvalidOperationException(
                 "Created client could not be retrieved.");
     }
 
-    public static async Task<bool> Update(int id, ClientModel model)
+    public async Task<bool> Update(int id, ClientModel model)
     {
         const string sql = @"
             UPDATE Client
@@ -148,13 +196,13 @@ public static class ClientAcces
         await connection.OpenAsync();
 
 
-        var parameters = new DynamicParameters(model);
+        var parameters = new DynamicParameters(ForStorage(model));
         parameters.Add("id", id);
 
         var rowsAffected = await connection.ExecuteAsync(sql, parameters);
         return rowsAffected > 0;
     }
-    public static async Task<bool> Delete(int id)
+    public async Task<bool> Delete(int id)
     {
         const string sql = "DELETE FROM Client WHERE client_id = @id;";
 

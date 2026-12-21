@@ -1,9 +1,11 @@
+using Project.Encryption;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Project.DataAccess;
 
 public class ClientAccesTests : IDisposable
 {
+    private readonly ClientAcces _clients = new(new EncryptionService(new TestKeyProvider()));
     private readonly string _dbPath;
     private readonly string? _previousDbPath;
 
@@ -67,9 +69,9 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task GetAll_ReturnsClients()
     {
-        await ClientAcces.Create(ValidClient());
+        await _clients.Create(ValidClient());
 
-        var clients = await ClientAcces.GetAll();
+        var clients = await _clients.GetAll();
 
         Assert.Single(clients.Items);
         Assert.Equal(1, clients.Page);
@@ -81,9 +83,9 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task GetById_ExistingClient_ReturnsClient()
     {
-        var created = await ClientAcces.Create(ValidClient());
+        var created = await _clients.Create(ValidClient());
 
-        var client = await ClientAcces.GetById(created.ID);
+        var client = await _clients.GetById(created.ID);
 
         Assert.NotNull(client);
         Assert.Equal(created.ID, client.ID);
@@ -93,7 +95,7 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task GetById_UnknownClient_ReturnsNull()
     {
-        var client = await ClientAcces.GetById(999999);
+        var client = await _clients.GetById(999999);
 
         Assert.Null(client);
     }
@@ -103,11 +105,11 @@ public class ClientAccesTests : IDisposable
     {
         var model = ValidClient();
 
-        var created = await ClientAcces.Create(model);
+        var created = await _clients.Create(model);
 
         Assert.True(created.ID > 0);
 
-        var stored = await ClientAcces.GetById(created.ID);
+        var stored = await _clients.GetById(created.ID);
 
         Assert.NotNull(stored);
         Assert.Equal(model.Name, stored.Name);
@@ -117,15 +119,15 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task Update_ChangesClient()
     {
-        var client = await ClientAcces.Create(ValidClient());
+        var client = await _clients.Create(ValidClient());
 
         client.Name = "Gewijzigde Client";
 
-        var updated = await ClientAcces.Update(client.ID, client);
+        var updated = await _clients.Update(client.ID, client);
 
         Assert.True(updated);
 
-        var stored = await ClientAcces.GetById(client.ID);
+        var stored = await _clients.GetById(client.ID);
 
         Assert.NotNull(stored);
         Assert.Equal("Gewijzigde Client", stored.Name);
@@ -134,7 +136,7 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task Update_UnknownClient_ReturnsFalse()
     {
-        var updated = await ClientAcces.Update(
+        var updated = await _clients.Update(
             999999, ValidClient());
 
         Assert.False(updated);
@@ -143,13 +145,13 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task Delete_RemovesClient()
     {
-        var client = await ClientAcces.Create(ValidClient());
+        var client = await _clients.Create(ValidClient());
 
-        var deleted = await ClientAcces.Delete(client.ID);
+        var deleted = await _clients.Delete(client.ID);
 
         Assert.True(deleted);
 
-        var stored = await ClientAcces.GetById(client.ID);
+        var stored = await _clients.GetById(client.ID);
 
         Assert.Null(stored);
     }
@@ -157,7 +159,7 @@ public class ClientAccesTests : IDisposable
     [Fact]
     public async Task Delete_UnknownClient_ReturnsFalse()
     {
-        var deleted = await ClientAcces.Delete(999999);
+        var deleted = await _clients.Delete(999999);
 
         Assert.False(deleted);
     }
