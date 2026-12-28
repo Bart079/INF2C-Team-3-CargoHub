@@ -1,9 +1,39 @@
+using Project.Encryption;
 namespace Project.DataAccess;
 
-public static class AccountAcces
+public sealed class AccountAcces
 {
     private const string _Table = "Account";
 
+    private readonly IEncryptionService? _encryption;
+
+    public AccountAcces(IEncryptionService encryption)
+    {
+        ArgumentNullException.ThrowIfNull(encryption);
+        _encryption = encryption;
+    }
+    // Alleen voor de bestaande database tot de migratie in #151.
+    private AccountAcces() { }
+    public static AccountAcces ForLegacyDatabase() => new();
+
+    // Gebruik dezelfde veldnamen bij lezen, schrijven en migreren.
+    // Een kopie houdt het originele model van de aanroeper intact.
+    private static AccountModel MapFields(AccountModel account, Func<string, string, string> transform)
+    {
+        return new AccountModel
+        {
+            AccountId = account.AccountId,
+            Role = account.Role,
+            Naam = transform(account.Naam, "Account.naam"),
+            Email = transform(account.Email, "Account.email")
+        };
+    }
+
+    private AccountModel ForStorage(AccountModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Encrypt(value, field));
+
+    private AccountModel ForResponse(AccountModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Decrypt(value, field));
     public static void CreateTable(string? path = null)
     {
         string sql = $@"
@@ -35,7 +65,7 @@ public static class AccountAcces
         CreateTable(path);
     }
 
-    public static async Task<IEnumerable<AccountModel>> GetAll(string? path = null)
+    public async Task<IEnumerable<AccountModel>> GetAll(string? path = null)
     {
         const string sql = @"
             SELECT
@@ -47,10 +77,11 @@ public static class AccountAcces
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        return await connection.QueryAsync<AccountModel>(sql);
+        var accounts = await connection.QueryAsync<AccountModel>(sql);
+        return accounts.Select(i => ForResponse(i)).ToArray();
     }
 
-    public static async Task<AccountModel?> GetById(int id, string? path = null)
+    public async Task<AccountModel?> GetById(int id, string? path = null)
     {
         const string sql = @"
             SELECT
@@ -63,10 +94,12 @@ public static class AccountAcces
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        return await connection.QueryFirstOrDefaultAsync<AccountModel>(sql, new { id });
+        
+        var account = await connection.QueryFirstOrDefaultAsync<AccountModel>(sql, new { id });
+        return account is null ? null : ForResponse(account);
     }
 
-        public static async Task<IEnumerable<AccountModel>> GetByRole(string role, string? path = null)
+        public async Task<IEnumerable<AccountModel>> GetByRole(string role, string? path = null)
     {
         const string sql = @"
             SELECT
@@ -80,11 +113,10 @@ public static class AccountAcces
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
 
-        return await connection.QueryAsync<AccountModel>(
-            sql,
-            new { Role = role });
+        var roles = await connection.QueryAsync<AccountModel>(sql, new { Role = role });
+        return roles.Select(i => ForResponse(i)).ToArray();
     }
-    public static async Task<AccountModel> Create(
+    public async Task<AccountModel> Create(
         AccountModel model,
         string? path = null)
     {
@@ -96,14 +128,14 @@ public static class AccountAcces
 
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
-        var id = await connection.QuerySingleAsync<int>(sql, model);
+        var id = await connection.QuerySingleAsync<int>(sql, ForStorage(model));
 
         return await GetById(id, path)
             ?? throw new InvalidOperationException(
                 "Created account could not be retrieved.");
     }
 
-    public static async Task<bool> Update(
+    public async Task<bool> Update(
         int id,
         AccountModel model,
         string? path = null)
@@ -118,14 +150,14 @@ public static class AccountAcces
         using var connection = DatabaseConnection.CreateConnection(path);
         await connection.OpenAsync();
 
-        var parameters = new DynamicParameters(model);
+        var parameters = new DynamicParameters(ForStorage(model));
         parameters.Add("id", id);
 
         var rowsAffected = await connection.ExecuteAsync(sql, parameters);
         return rowsAffected > 0;
     }
 
-    public static async Task<bool> Delete(int id, string? path = null)
+    public async Task<bool> Delete(int id, string? path = null)
     {
         const string sql = "DELETE FROM Account WHERE account_id = @id;";
 

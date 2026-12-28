@@ -6,6 +6,7 @@ using Project.Logic.Configuration;
 using Project.Logic.Interfaces;
 using Project.Logic.Services;
 using Microsoft.Extensions.Options;
+using Project.Encryption;
 
 DotNetEnv.Env.Load(); //env lezer bij dotnetrun
 
@@ -81,13 +82,18 @@ builder.Services
 builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<IBlockageService, BlockageService>();
 builder.Services.AddScoped<NotificationQueueService>();
+builder.Services.AddScoped<AccountAcces>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IRateLimitConfigurationManagementService, RateLimitConfigurationManagementService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 builder.Services.AddScoped<IApiKeyManagementService, ApiKeyManagementService>();
 builder.Services.AddScoped<IApiKeyProfileService, ApiKeyProfileService>();
+
+builder.Services.AddSingleton<IEncryptionKeyProvider, EncryptionKeyProvider>();
+builder.Services.AddSingleton<IEncryptionService, EncryptionService>();
 // Gebruik de bestaande opslag tot sleutelbeheer (#255) en migratie (#151) klaar zijn.
-builder.Services.AddScoped(_ => ClientAcces.ForLegacyDatabase());
+//builder.Services.AddScoped(_ => ClientAcces.ForLegacyDatabase());
+builder.Services.AddScoped<ClientAcces>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemGroupService, ItemGroupService>();

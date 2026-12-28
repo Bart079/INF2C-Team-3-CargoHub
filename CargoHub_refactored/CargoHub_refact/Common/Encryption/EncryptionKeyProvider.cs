@@ -43,13 +43,13 @@ public sealed class EncryptionKeyProvider : IEncryptionKeyProvider
     private static void ValidateKeyId(string keyId)
     {
         if (keyId.Length > 64) 
-            throw new CryptographicException("keyid needs to be max 64 characters.", nameof(keyId));
+            throw new CryptographicException("keyid needs to be max 64 characters.");
 
         foreach(char i in keyId)
         {
             if (!char.IsAsciiLetterOrDigit(i) && i != '_' && i != '-')
             {
-                throw new CryptographicException("keyId is invalid.", nameof(keyId));
+                throw new CryptographicException("keyId is invalid.");
             }
         }
     }

@@ -171,4 +171,56 @@ public class EncryptionKeyProviderTests
         //assert
         Assert.Throws<CryptographicException>(() => provider.GetKey("key@v1"));
     }
+
+    [Fact]
+    public void GetKey_KeyIdTooLong_ThrowsCryptographicException()
+    {
+        var settings = new Dictionary<string, string?>();
+
+        var configuration = new ConfigurationBuilder()
+        .AddInMemoryCollection(settings)
+        .Build();
+
+        var provider = new EncryptionKeyProvider(configuration);
+
+        string keyId = new string('a', 65);
+        //assert
+        Assert.Throws<CryptographicException>(() => provider.GetKey(keyId));
+    }
+
+    [Fact]
+    public void GetKey_ReturnsDifferentArrays()
+    {
+        string tempFile = Path.GetTempFileName();
+        try
+        {
+            //arrange
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            string base64Key = Convert.ToBase64String(key);
+            File.WriteAllText(tempFile, base64Key);
+
+
+            var settings = new Dictionary<string, string?>
+            {
+                ["Encryption:ActiveKeyId"] = "key-v1",
+                ["Encryption:KeyFiles:key-v1"] = tempFile
+            };
+
+            var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(settings)
+            .Build();
+
+            var provider = new EncryptionKeyProvider(configuration);
+            
+            byte[] keyone = provider.GetKey("key-v1");
+            byte[] keytwo = provider.GetKey("key-v1");
+
+            Assert.NotSame(keyone, keytwo);
+            Assert.Equal(keyone, keytwo);
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
 }

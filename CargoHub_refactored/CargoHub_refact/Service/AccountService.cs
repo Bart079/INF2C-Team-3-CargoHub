@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Project.DataAccess;
+using Project.Common;
 
-public class AccountService : IAccountService
+public class AccountService(AccountAcces accounts) : IAccountService
 {
     private static readonly HashSet<string> AllowedRoles =
         new(StringComparer.Ordinal)
@@ -31,7 +32,7 @@ public class AccountService : IAccountService
 
     public async Task<IEnumerable<AccountModel>> GetAllAsync()
     {
-        return await AccountAcces.GetAll();
+        return await accounts.GetAll();
     }
 
     public async Task<AccountModel?> GetByIdAsync(int id)
@@ -39,13 +40,13 @@ public class AccountService : IAccountService
         if (id <= 0)
             return null;
 
-        return await AccountAcces.GetById(id);
+        return await accounts.GetById(id);
     }
 
     public async Task<AccountModel> CreateAsync(AccountModel model)
     {
         ValidateAccount(model);
-        return await AccountAcces.Create(model);
+        return await accounts.Create(model);
     }
 
     public async Task<bool> UpdateAsync(int id, AccountModel model)
@@ -54,7 +55,7 @@ public class AccountService : IAccountService
             return false;
 
         ValidateAccount(model);
-        return await AccountAcces.Update(id, model);
+        return await accounts.Update(id, model);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -62,6 +63,6 @@ public class AccountService : IAccountService
         if (id <= 0)
             return false;
 
-        return await AccountAcces.Delete(id);
+        return await accounts.Delete(id);
     }
 }

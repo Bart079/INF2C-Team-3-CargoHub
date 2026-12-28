@@ -82,7 +82,7 @@ public class ApiKeyManagementService : IApiKeyManagementService
     private static async Task<AccountModel> GetManageableAccountAsync(
         int accountId)
     {
-        var account = await AccountAcces.GetById(accountId)
+        var account = await .GetById(accountId)
             ?? throw new KeyNotFoundException(
                 $"Account with ID {accountId} was not found.");
 
