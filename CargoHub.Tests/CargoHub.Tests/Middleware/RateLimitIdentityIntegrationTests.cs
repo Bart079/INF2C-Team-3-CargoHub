@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Http;
 using Project.DataAccess;
 using Project.Middleware;
+using Project.Encryption;
+
 
 public class RateLimitIdentityIntegrationTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
 
     public RateLimitIdentityIntegrationTests()
     {
@@ -28,8 +31,8 @@ public class RateLimitIdentityIntegrationTests : IDisposable
             return Task.CompletedTask;
         });
 
-        await middleware.InvokeAsync(CreateRequest(firstKey), new ApiKeyService());
-        await middleware.InvokeAsync(CreateRequest(secondKey), new ApiKeyService());
+        await middleware.InvokeAsync(CreateRequest(firstKey), new ApiKeyService(_accountacces));
+        await middleware.InvokeAsync(CreateRequest(secondKey), new ApiKeyService(_accountacces));
 
         Assert.NotNull(firstId);
         Assert.NotNull(secondId);
@@ -51,7 +54,7 @@ public class RateLimitIdentityIntegrationTests : IDisposable
         });
         var context = CreateRequest(key);
 
-        await middleware.InvokeAsync(context, new ApiKeyService());
+        await middleware.InvokeAsync(context, new ApiKeyService(_accountacces));
 
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
         Assert.Null(ApiRequestIdentity.GetUserId(context));

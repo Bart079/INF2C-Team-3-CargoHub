@@ -1,13 +1,16 @@
 using Project.DataAccess;
+using Project.Encryption;
 
 public class ApiKeyManagementServiceTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
-    private readonly ApiKeyManagementService _service = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
+    private readonly ApiKeyManagementService _service;
 
     public ApiKeyManagementServiceTests()
     {
         _database.CreateSchema();
+        _service = new ApiKeyManagementService(_accountacces);
     }
 
     [Fact]
@@ -177,15 +180,15 @@ public class ApiKeyManagementServiceTests : IDisposable
         Assert.True(await UserAcces.IsActive(userId));
     }
 
-    private static Task<AccountModel> CreateAccountAsync(string role = "user") =>
-        AccountAcces.Create(new AccountModel
+    private Task<AccountModel> CreateAccountAsync(string role = "user") =>
+        _accountacces.Create(new AccountModel
         {
             Role = role,
             Naam = $"Test {role} account",
             Email = $"{Guid.NewGuid():N}@example.com"
         });
 
-    private static async Task<int> CreateApiKeyUserAsync(string role = "user")
+    private async Task<int> CreateApiKeyUserAsync(string role = "user")
     {
         var account = await CreateAccountAsync(role);
         var apiKey = await UserAcces.Create(

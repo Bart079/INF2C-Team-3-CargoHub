@@ -1,8 +1,48 @@
+using Project.Encryption;
+
 namespace Project.DataAccess;
 
-public static class WarehouseAcces
+public sealed class WarehouseAcces
 {
     private static string _Table = "Warehouse";
+    private readonly IEncryptionService? _encryption;
+    public WarehouseAcces(IEncryptionService encryption)
+    {
+        ArgumentNullException.ThrowIfNull(encryption);
+        _encryption = encryption;
+    }
+
+    // Alleen voor de bestaande database tot de migratie in #151.
+    private WarehouseAcces() { }
+    public static WarehouseAcces ForLegacyDatabase() => new();
+
+    // Gebruik dezelfde veldnamen bij lezen, schrijven en migreren.
+    // Een kopie houdt het originele model van de aanroeper intact.
+    private static WarehouseModel MapFields(WarehouseModel warehouse, Func<string, string, string> transform)
+    {
+        return new WarehouseModel
+        {
+            ID = warehouse.ID,
+            Code = warehouse.Code,
+            Name = transform(warehouse.Name, "Warehouse.name"),
+            Address = transform(warehouse.Address, "Warehouse.address"),
+            City = transform(warehouse.City, "Warehouse.city"),
+            Zip_Code = transform(warehouse.Zip_Code, "Warehouse.zip_code"),
+            Province = transform(warehouse.Province, "Warehouse.province"),
+            Country = transform(warehouse.Country, "Warehouse.country"),
+            Contact_Name = transform(warehouse.Contact_Name, "Warehouse.contact_name"),
+            Contact_Phone = transform(warehouse.Contact_Phone, "Warehouse.contact_phone"),
+            Contact_Email = transform(warehouse.Contact_Email, "Warehouse.contact_email"),
+            Created_At = warehouse.Created_At,
+            Updated_At = warehouse.Updated_At
+        };
+    }
+
+    private WarehouseModel ForStorage(WarehouseModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Encrypt(value, field));
+
+    private WarehouseModel ForResponse(WarehouseModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Decrypt(value, field));
 
     public static void CreateTable(string path)
     {
@@ -47,7 +87,7 @@ public static class WarehouseAcces
         CreateTable(path);
     }
 
-    public static async Task<PaginationResponse<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<WarehouseModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -69,15 +109,21 @@ public static class WarehouseAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPageAsync<WarehouseModel>(
+        var page = await PaginationHelper.GetPageAsync<WarehouseModel>(
             connection,
             sql,
             pagination,
             updatedAtColumn: "Updated_At",
             idColumn: "ID");
+        
+        if (_encryption is not null)
+            page.Items = page.Items.Select(ForResponse).ToArray();
+
+        return page;
     }
 
-    public static async Task<WarehouseModel?> GetById(int id)
+
+    public async Task<WarehouseModel?> GetById(int id)
     {
         const string sql = @"
             SELECT
@@ -100,11 +146,11 @@ public static class WarehouseAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryFirstOrDefaultAsync<WarehouseModel>(
-            sql, new { id });
+        var warehouse = await connection.QueryFirstOrDefaultAsync<WarehouseModel>(sql, new { id });
+        return warehouse is null ? null : ForResponse(warehouse);
     }
 
-    public static async Task<WarehouseModel> Create(WarehouseModel model)
+    public async Task<WarehouseModel> Create(WarehouseModel model)
     {
         const string sql = @"
             INSERT INTO Warehouse (
@@ -125,14 +171,14 @@ public static class WarehouseAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        var id = await connection.QuerySingleAsync<long>(sql, model);
+        var id = await connection.QuerySingleAsync<long>(sql, ForStorage(model));
 
         return await GetById(checked((int)id))
             ?? throw new InvalidOperationException(
                 "Created warehouse could not be retrieved.");
     }
 
-    public static async Task<bool> Update(int id, WarehouseModel model)
+    public async Task<bool> Update(int id, WarehouseModel model)
     {
         const string sql = @"
             UPDATE Warehouse
@@ -152,7 +198,7 @@ public static class WarehouseAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        var parameters = new DynamicParameters(model);
+        var parameters = new DynamicParameters(ForStorage(model));
         parameters.Add("id", id);
 
         var rowsAffected = await connection.ExecuteAsync(sql, parameters);
@@ -160,7 +206,7 @@ public static class WarehouseAcces
         return rowsAffected > 0;
     }
 
-    public static async Task<bool> Delete(int id)
+    public async Task<bool> Delete(int id)
     {
         const string sql = @"
             DELETE FROM Warehouse

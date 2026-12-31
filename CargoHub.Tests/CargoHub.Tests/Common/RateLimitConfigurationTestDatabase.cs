@@ -1,10 +1,12 @@
 using Project.DataAccess;
 using Project.Migrations;
+using Project.Encryption;
 
 // Gebruik alleen de tabellen die FR-5 nodig heeft, in een aparte tijdelijke database.
 internal sealed class RateLimitConfigurationTestDatabase : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
     public string Path => _database.Path;
 
     public RateLimitConfigurationTestDatabase(bool migrate = true)
@@ -21,7 +23,7 @@ internal sealed class RateLimitConfigurationTestDatabase : IDisposable
     public async Task<(string Key, int Id)> CreateKeyAsync(string role = "user", bool manage = false,
         string appName = "FR-5 test", int? accountId = null)
     {
-        var id = accountId ?? (await AccountAcces.Create(new AccountModel
+        var id = accountId ?? (await _accountacces.Create(new AccountModel
         {
             Role = role,
             Naam = "FR-5 test",

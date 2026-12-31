@@ -1,13 +1,18 @@
 using Microsoft.Data.Sqlite;
 using Project.DataAccess;
+using Project.Encryption;
 
 public class AccountAccesTests : IDisposable
 {
     private readonly string _dbPath;
     private readonly string? _previousDbPath;
 
+    private readonly AccountAcces _accountAcces;
+
     public AccountAccesTests()
     {
+        _accountAcces = AccountAcces.ForLegacyDatabase();
+
         _previousDbPath =
             Environment.GetEnvironmentVariable("CARGOHUB_TEST_DB");
 
@@ -34,9 +39,9 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task GetAll_ReturnsAccounts()
     {
-        await AccountAcces.Create(ValidAccount(), _dbPath);
+        await _accountAcces.Create(ValidAccount(), _dbPath);
 
-        var accounts = await AccountAcces.GetAll(_dbPath);
+        var accounts = await _accountAcces.GetAll(_dbPath);
 
         Assert.Single(accounts);
     }
@@ -44,9 +49,9 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task GetById_ExistingAccount_ReturnsAccount()
     {
-        var created = await AccountAcces.Create(ValidAccount(), _dbPath);
+        var created = await _accountAcces.Create(ValidAccount(), _dbPath);
 
-        var account = await AccountAcces.GetById(created.AccountId, _dbPath);
+        var account = await _accountAcces.GetById(created.AccountId, _dbPath);
 
         Assert.NotNull(account);
         Assert.Equal(created.AccountId, account.AccountId);
@@ -56,9 +61,25 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task GetById_UnknownAccount_ReturnsNull()
     {
-        var account = await AccountAcces.GetById(999999, _dbPath);
+        var account = await _accountAcces.GetById(999999, _dbPath);
 
         Assert.Null(account);
+    }
+
+    [Fact]
+    public async Task GetRoleById_DoesNotRequireDecryptingAccount()
+    {
+        var encryptedAccounts = new AccountAcces(
+            new EncryptionService(new TestKeyProvider()));
+        var created = await encryptedAccounts.Create(
+            ValidAccount(),
+            _dbPath);
+
+        var role = await _accountAcces.GetRoleById(
+            created.AccountId,
+            _dbPath);
+
+        Assert.Equal("admin", role);
     }
 
     [Fact]
@@ -66,11 +87,11 @@ public class AccountAccesTests : IDisposable
     {
         var model = ValidAccount();
 
-        var created = await AccountAcces.Create(model, _dbPath);
+        var created = await _accountAcces.Create(model, _dbPath);
 
         Assert.True(created.AccountId > 0);
 
-        var stored = await AccountAcces.GetById(created.AccountId, _dbPath);
+        var stored = await _accountAcces.GetById(created.AccountId, _dbPath);
 
         Assert.NotNull(stored);
         Assert.Equal(model.Role, stored.Role);
@@ -81,15 +102,15 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task Update_ChangesAccount()
     {
-        var account = await AccountAcces.Create(ValidAccount(), _dbPath);
+        var account = await _accountAcces.Create(ValidAccount(), _dbPath);
         account.Naam = "Gewijzigd Account";
 
-        var updated = await AccountAcces.Update(
+        var updated = await _accountAcces.Update(
             account.AccountId, account, _dbPath);
 
         Assert.True(updated);
 
-        var stored = await AccountAcces.GetById(account.AccountId, _dbPath);
+        var stored = await _accountAcces.GetById(account.AccountId, _dbPath);
 
         Assert.NotNull(stored);
         Assert.Equal("Gewijzigd Account", stored.Naam);
@@ -98,7 +119,7 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task Update_UnknownAccount_ReturnsFalse()
     {
-        var updated = await AccountAcces.Update(
+        var updated = await _accountAcces.Update(
             999999, ValidAccount(), _dbPath);
 
         Assert.False(updated);
@@ -107,18 +128,18 @@ public class AccountAccesTests : IDisposable
     [Fact]
     public async Task Delete_RemovesAccount()
     {
-        var account = await AccountAcces.Create(ValidAccount(), _dbPath);
+        var account = await _accountAcces.Create(ValidAccount(), _dbPath);
 
-        var deleted = await AccountAcces.Delete(account.AccountId, _dbPath);
+        var deleted = await _accountAcces.Delete(account.AccountId, _dbPath);
 
         Assert.True(deleted);
-        Assert.Null(await AccountAcces.GetById(account.AccountId, _dbPath));
+        Assert.Null(await _accountAcces.GetById(account.AccountId, _dbPath));
     }
 
     [Fact]
     public async Task Delete_UnknownAccount_ReturnsFalse()
     {
-        var deleted = await AccountAcces.Delete(999999, _dbPath);
+        var deleted = await _accountAcces.Delete(999999, _dbPath);
 
         Assert.False(deleted);
     }

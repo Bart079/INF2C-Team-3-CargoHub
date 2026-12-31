@@ -5,10 +5,12 @@ using Project.Encryption;
 // en onthoudt die, zodat we kunnen controleren dat de service hem op nul zet.
 internal sealed class TestKeyProvider : IEncryptionKeyProvider
 {
+    private static readonly byte[] SharedKey = RandomNumberGenerator.GetBytes(32);
+
     public string ActiveKeyId { get; set; } = "test-key";
     public Dictionary<string, byte[]> Keys { get; } = new()
     {
-        ["test-key"] = RandomNumberGenerator.GetBytes(32)
+        ["test-key"] = SharedKey.ToArray()
     };
     public byte[]? LastReturnedKey { get; private set; }
 

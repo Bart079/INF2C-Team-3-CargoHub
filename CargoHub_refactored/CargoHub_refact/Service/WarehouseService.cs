@@ -1,6 +1,6 @@
 using Project.DataAccess;
 using Project.Common;
-public class WarehouseService : IWarehouseService
+public class WarehouseService(WarehouseAcces warehouses) : IWarehouseService
 {
     private void ValidateWarehouse(WarehouseModel model)
     {
@@ -19,7 +19,7 @@ public class WarehouseService : IWarehouseService
         }
     public async Task<PaginationResponse<WarehouseModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await WarehouseAcces.GetAll(pagination);
+        return await warehouses.GetAll(pagination);
     }
 
     public async Task<WarehouseModel?> GetByIdAsync(int id)
@@ -27,14 +27,14 @@ public class WarehouseService : IWarehouseService
         if (id <= 0)
         return null;
 
-        return await WarehouseAcces.GetById(id);
+        return await warehouses.GetById(id);
     }
 
     public async Task<WarehouseModel> CreateAsync(WarehouseModel model)
     {
         ValidateWarehouse(model);
 
-        return await WarehouseAcces.Create(model);
+        return await warehouses.Create(model);
     }
 
     public async Task<bool> UpdateAsync(int id, WarehouseModel model)
@@ -45,7 +45,7 @@ public class WarehouseService : IWarehouseService
         ValidateWarehouse(model);
         ValidationHelper.ValidateUpdateId(id, model.ID);
 
-        return await WarehouseAcces.Update(id,model);
+        return await warehouses.Update(id,model);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -53,15 +53,20 @@ public class WarehouseService : IWarehouseService
         if (id <= 0)
             return false;
 
-        return await WarehouseAcces.Delete(id);
+        return await warehouses.Delete(id);
     }
 
-//checkt niet of ID ongeldig is of dat er geen orders zijn
+
     public async Task<PaginationResponse<LocationModel>> GetLocationsAsync(
         int id, PaginationQuery? pagination = null)
     {
         if (id <= 0)
-        return PaginationResponse<LocationModel>.Empty(pagination); //geeft een lege lijst
+            throw new ArgumentOutOfRangeException(nameof(id));
+
+        var warehouse = await warehouses.GetById(id);
+
+        if (warehouse == null)
+            throw new KeyNotFoundException("Location not found.");
 
         return await LocationAcces.GetWarehousesLocations(id, pagination);
     }

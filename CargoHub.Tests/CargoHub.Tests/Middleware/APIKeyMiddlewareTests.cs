@@ -3,11 +3,19 @@ using Project.DataAccess;
 using Project.Middleware;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Project.Encryption;
 
 public class APIKeyMiddlewareTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
-    private readonly IApiKeyService _apiKeyService = new ApiKeyService();
+    private readonly AccountAcces _accountacces;
+    private readonly IApiKeyService _apiKeyService;
+
+    public APIKeyMiddlewareTests()
+    {
+        _accountacces = new AccountAcces(new EncryptionService(new TestKeyProvider()));
+        _apiKeyService = new ApiKeyService(_accountacces);
+    }
 
     [Fact]
     public async Task InvokeAsync_InvalidApiKey_ReturnsUnauthorizedWithoutCallingNext()

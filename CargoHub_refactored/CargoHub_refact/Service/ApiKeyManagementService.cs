@@ -1,7 +1,7 @@
 
 using Project.DataAccess;
 
-public class ApiKeyManagementService : IApiKeyManagementService
+public class ApiKeyManagementService(AccountAcces accounts) : IApiKeyManagementService
 {
     public async Task<CreateApiKeyResponseModel> CreateAsync(
         CreateApiKeyRequestModel? request)
@@ -11,7 +11,7 @@ public class ApiKeyManagementService : IApiKeyManagementService
             throw new ArgumentException(
                 "A valid account ID is required.", nameof(request));
 
-        await GetManageableAccountAsync(request.AccountId);
+        await EnsureManageableAccountAsync(request.AccountId);
 
         var appName = request.AppName?.Trim();
         if (string.IsNullOrWhiteSpace(appName))
@@ -52,7 +52,7 @@ public class ApiKeyManagementService : IApiKeyManagementService
         int accountId = await UserAcces.GetAccountIdbyUserId(id)
             ?? throw new KeyNotFoundException(
                 $"API key with ID {id} was not found.");
-        await GetManageableAccountAsync(accountId);
+        await EnsureManageableAccountAsync(accountId);
         var (resource, action) = ApiKeyPermissionValidator.Normalize(
             request.Resource,
             request.Action);
@@ -75,23 +75,21 @@ public class ApiKeyManagementService : IApiKeyManagementService
         int accountId = await UserAcces.GetAccountIdbyUserId(id)
             ?? throw new KeyNotFoundException(
                 $"API key with ID {id} was not found.");
-        await GetManageableAccountAsync(accountId);
+        await EnsureManageableAccountAsync(accountId);
         return await UserAcces.SoftDelete(id);
     }
 
-    private static async Task<AccountModel> GetManageableAccountAsync(
+    private async Task EnsureManageableAccountAsync(
         int accountId)
     {
-        var account = await .GetById(accountId)
+        var role = await accounts.GetRoleById(accountId)
             ?? throw new KeyNotFoundException(
                 $"Account with ID {accountId} was not found.");
 
-        if (account.Role == "root")
+        if (role == "root")
         {
             throw new UnauthorizedAccessException(
                 "An admin cannot manage API keys for a root account.");
         }
-
-        return account;
     }
 }

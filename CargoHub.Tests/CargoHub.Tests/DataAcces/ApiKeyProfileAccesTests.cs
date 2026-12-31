@@ -1,8 +1,11 @@
 using Project.DataAccess;
+using Project.Encryption;
 
 public sealed class ApiKeyProfileAccesTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
+    
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
 
     public ApiKeyProfileAccesTests()
     {
@@ -66,7 +69,7 @@ public sealed class ApiKeyProfileAccesTests : IDisposable
             "items",
             "get");
 
-        var service = new ApiKeyService();
+        var service = new ApiKeyService(_accountacces);
 
         Assert.True(await service.HasPermissionAsync(
             userId.Value,

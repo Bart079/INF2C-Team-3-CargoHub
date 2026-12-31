@@ -4,12 +4,14 @@ using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Project.DataAccess;
+using Project.Encryption;
 
 public class ApiKeysApiTests : IDisposable
 {
     private const string Route = "/api/v2/api-keys";
     private const string ProfilesRoute = "/api/v2/api-key-profiles";
     private readonly AccessTestDatabase _database = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
     private readonly WebApplicationFactory<Program> _factory;
 
     public ApiKeysApiTests()
@@ -55,7 +57,7 @@ public class ApiKeysApiTests : IDisposable
             await statusConnection.QuerySingleAsync<string>(
                 "SELECT status FROM User WHERE user_id = @UserId",
                 new { UserId = createdUserId.Value }));
-        var apiKeyService = new ApiKeyService();
+        var apiKeyService = new ApiKeyService(_accountacces);
         Assert.True(await apiKeyService.HasPermissionAsync(
             createdUserId.Value, "items", "get"));
         Assert.True(await apiKeyService.HasPermissionAsync(
@@ -242,11 +244,11 @@ public class ApiKeysApiTests : IDisposable
         using var removePermissionResponse = await adminClient.DeleteAsync(
             $"{ProfilesRoute}/Dashboard/permissions/orders/post");
         Assert.Equal(HttpStatusCode.NoContent, removePermissionResponse.StatusCode);
-        Assert.False(await new ApiKeyService().HasPermissionAsync(
+        Assert.False(await new ApiKeyService(_accountacces).HasPermissionAsync(
             created.UserId,
             "orders",
             "post"));
-        Assert.True(await new ApiKeyService().HasPermissionAsync(
+        Assert.True(await new ApiKeyService(_accountacces).HasPermissionAsync(
             created.UserId,
             "items",
             "get"));
@@ -611,13 +613,13 @@ public class ApiKeysApiTests : IDisposable
         return client;
     }
 
-    private static Task<AccountModel> CreateAccountAsync(string role) =>
-        AccountAcces.Create(new AccountModel
+    private Task<AccountModel> CreateAccountAsync(string role) =>
+        _accountacces.Create(new AccountModel
         {
             Role = role,
             Naam = $"Test {role} account",
             Email = $"{Guid.NewGuid():N}@example.com"
-        });
+        }, _database.Path);
 
     private static CreateApiKeyRequestModel ValidRequest(int accountId) =>
         new()

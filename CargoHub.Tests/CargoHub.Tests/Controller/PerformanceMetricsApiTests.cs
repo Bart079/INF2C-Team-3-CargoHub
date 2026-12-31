@@ -10,7 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Project.DataAccess;
-
+using Project.Encryption;
 public class PerformanceMetricsApiTests : IDisposable
 {
     private const string Route = "/api/v2/metrics/performance";
@@ -22,6 +22,7 @@ public class PerformanceMetricsApiTests : IDisposable
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
     private readonly PerformanceLogService _logs;
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
 
     public PerformanceMetricsApiTests()
     {
@@ -221,7 +222,7 @@ public class PerformanceMetricsApiTests : IDisposable
     }
 
     private Task<AccountModel> CreateAccountAsync(string role)
-        => AccountAcces.Create(new AccountModel
+        => _accountacces.Create(new AccountModel
         {
             Role = role, Naam = "Metrics test", Email = $"metrics-{Guid.NewGuid():N}@example.com"
         }, _database.Path);

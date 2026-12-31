@@ -309,6 +309,8 @@ public class RateLimitingApiTests : IDisposable
                 services.AddSingleton<IPerformanceLogService>(new NoOpPerformanceLog());
                 services.RemoveAll<IAccessLogService>();
                 services.AddSingleton<IAccessLogService>(new NoOpAccessLog());
+                services.RemoveAll<ClientAcces>();
+                services.AddScoped(_ => ClientAcces.ForLegacyDatabase());
             });
         }
     }

@@ -5,10 +5,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Project.DataAccess;
+using Project.Encryption;
 
 public sealed class AccessAuditsApiTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
     private readonly string _logDirectory = Path.Combine(
         Path.GetTempPath(),
         Guid.NewGuid().ToString());
@@ -20,7 +22,7 @@ public sealed class AccessAuditsApiTests : IDisposable
     public AccessAuditsApiTests()
     {
         _database.CreateSchema();
-        var account = AccountAcces.Create(new AccountModel
+        var account = _accountacces.Create(new AccountModel
         {
             Role = "admin",
             Naam = "Audit account",

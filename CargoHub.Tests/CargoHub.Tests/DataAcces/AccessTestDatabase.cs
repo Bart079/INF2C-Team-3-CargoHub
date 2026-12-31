@@ -1,10 +1,15 @@
+using System.Reflection.Metadata.Ecma335;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Project.DataAccess;
+using Project.Encryption;
+
 
 public sealed class AccessTestDatabase : IDisposable
 {
     private readonly string? _previousDbPath;
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
+    private readonly WarehouseAcces _warehouseacces = new(new EncryptionService(new TestKeyProvider()));
 
     // Bouw het lege databaseschema eenmalig op voor de gehele testsuite.
     private static readonly Lazy<byte[]> SchemaTemplate = new(CreateSchemaTemplate);
@@ -81,7 +86,7 @@ public sealed class AccessTestDatabase : IDisposable
     public Task<AccountModel> CreateAccount()
     {
         AccountAcces.CreateTable(Path);
-        return AccountAcces.Create(new AccountModel
+        return _accountacces.Create(new AccountModel
         {
             Role = "user",
             Naam = "Test Account",
@@ -177,8 +182,10 @@ public sealed class AccessTestDatabase : IDisposable
             Reference = $"SUP-REF-{Guid.NewGuid():N}"
         });
 
-    public Task<WarehouseModel> CreateWarehouse() =>
-        WarehouseAcces.Create(new WarehouseModel
+    public Task<WarehouseModel> CreateWarehouse()
+    {
+        WarehouseAcces.CreateTable(Path);
+        return _warehouseacces.Create(new WarehouseModel
         {
             Code = $"WH-{Guid.NewGuid():N}",
             Name = "Test Warehouse",
@@ -190,7 +197,8 @@ public sealed class AccessTestDatabase : IDisposable
             Contact_Name = "Warehouse Contact",
             Contact_Phone = "12345678",
             Contact_Email = $"warehouse-{Guid.NewGuid():N}@example.com"
-        });
+        });  
+    }
 
     public async Task<LocationModel> CreateLocation(
         WarehouseModel? warehouse = null)

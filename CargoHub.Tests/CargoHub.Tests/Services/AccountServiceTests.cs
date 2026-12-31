@@ -1,7 +1,10 @@
+using Project.DataAccess;
+using Project.Encryption;
+
 public class AccountServiceTests
 {
-    private readonly AccountService _service = new();
-
+    private readonly AccountService _service = new(new AccountAcces(new EncryptionService(new TestKeyProvider())));
+    
     private static AccountModel ValidAccount()
     {
         return new AccountModel

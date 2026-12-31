@@ -1,12 +1,14 @@
-
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Project.DataAccess;
+using Project.Encryption;
+
 
 public class WarehouseAccesTests : IDisposable
 {
     private readonly string _dbPath;
     private readonly string? _previousDbPath;
+    private readonly WarehouseAcces _warehouses = new(new EncryptionService(new TestKeyProvider()));
 
     public WarehouseAccesTests()
     {
@@ -81,9 +83,9 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task GetAll_ReturnsWarehouses()
     {
-        await WarehouseAcces.Create(ValidWarehouse());
+        await _warehouses.Create(ValidWarehouse());
 
-        var warehouses = await WarehouseAcces.GetAll();
+        var warehouses = await _warehouses.GetAll();
 
         Assert.Single(warehouses.Items);
     }
@@ -91,10 +93,10 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task GetById_Existing_ReturnsWarehouse()
     {
-        var created = await WarehouseAcces.Create(
+        var created = await _warehouses.Create(
             ValidWarehouse());
 
-        var warehouse = await WarehouseAcces.GetById(created.ID);
+        var warehouse = await _warehouses.GetById(created.ID);
 
         Assert.NotNull(warehouse);
         Assert.Equal(created.ID, warehouse.ID);
@@ -104,7 +106,7 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task GetById_Unknown_ReturnsNull()
     {
-        var warehouse = await WarehouseAcces.GetById(999999);
+        var warehouse = await _warehouses.GetById(999999);
 
         Assert.Null(warehouse);
     }
@@ -114,11 +116,11 @@ public class WarehouseAccesTests : IDisposable
     {
         var model = ValidWarehouse();
 
-        var created = await WarehouseAcces.Create(model);
+        var created = await _warehouses.Create(model);
 
         Assert.True(created.ID > 0);
 
-        var stored = await WarehouseAcces.GetById(created.ID);
+        var stored = await _warehouses.GetById(created.ID);
 
         Assert.NotNull(stored);
         Assert.Equal(model.Code, stored.Code);
@@ -129,17 +131,17 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task Update_ChangesWarehouse()
     {
-        var warehouse = await WarehouseAcces.Create(
+        var warehouse = await _warehouses.Create(
             ValidWarehouse());
 
         warehouse.Name = "Gewijzigd Warehouse";
 
-        var updated = await WarehouseAcces.Update(
+        var updated = await _warehouses.Update(
             warehouse.ID, warehouse);
 
         Assert.True(updated);
 
-        var stored = await WarehouseAcces.GetById(warehouse.ID);
+        var stored = await _warehouses.GetById(warehouse.ID);
 
         Assert.NotNull(stored);
         Assert.Equal("Gewijzigd Warehouse", stored.Name);
@@ -148,7 +150,7 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task Update_Unknown_ReturnsFalse()
     {
-        var updated = await WarehouseAcces.Update(
+        var updated = await _warehouses.Update(
             999999, ValidWarehouse());
 
         Assert.False(updated);
@@ -157,14 +159,14 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task Delete_RemovesWarehouse()
     {
-        var warehouse = await WarehouseAcces.Create(
+        var warehouse = await _warehouses.Create(
             ValidWarehouse());
 
-        var deleted = await WarehouseAcces.Delete(warehouse.ID);
+        var deleted = await _warehouses.Delete(warehouse.ID);
 
         Assert.True(deleted);
 
-        var stored = await WarehouseAcces.GetById(warehouse.ID);
+        var stored = await _warehouses.GetById(warehouse.ID);
 
         Assert.Null(stored);
     }
@@ -172,7 +174,7 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task Delete_Unknown_ReturnsFalse()
     {
-        var deleted = await WarehouseAcces.Delete(999999);
+        var deleted = await _warehouses.Delete(999999);
 
         Assert.False(deleted);
     }
@@ -180,7 +182,7 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task GetLocations_ReturnsWarehouseLocations()
     {
-        var warehouse = await WarehouseAcces.Create(
+        var warehouse = await _warehouses.Create(
             ValidWarehouse());
 
         using (var connection = DatabaseConnection.CreateConnection())
@@ -202,7 +204,7 @@ public class WarehouseAccesTests : IDisposable
     [Fact]
     public async Task Delete_WithLocations_ThrowsSqliteException()
     {
-        var warehouse = await WarehouseAcces.Create(
+        var warehouse = await _warehouses.Create(
             ValidWarehouse());
 
         using (var connection = DatabaseConnection.CreateConnection())
@@ -216,11 +218,11 @@ public class WarehouseAccesTests : IDisposable
         }
 
         var exception = await Assert.ThrowsAsync<SqliteException>(
-            () => WarehouseAcces.Delete(warehouse.ID));
+            () => _warehouses.Delete(warehouse.ID));
 
         Assert.Equal(787, exception.SqliteExtendedErrorCode);
 
-        var stored = await WarehouseAcces.GetById(warehouse.ID);
+        var stored = await _warehouses.GetById(warehouse.ID);
         Assert.NotNull(stored);
     }
 

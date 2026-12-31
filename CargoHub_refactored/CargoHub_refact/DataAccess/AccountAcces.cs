@@ -99,6 +99,20 @@ public sealed class AccountAcces
         return account is null ? null : ForResponse(account);
     }
 
+    public async Task<string?> GetRoleById(int id, string? path = null)
+    {
+        const string sql = @"
+            SELECT role
+            FROM Account
+            WHERE account_id = @id;";
+
+        using var connection = DatabaseConnection.CreateConnection(path);
+        await connection.OpenAsync();
+        return await connection.QueryFirstOrDefaultAsync<string>(
+            sql,
+            new { id });
+    }
+
         public async Task<IEnumerable<AccountModel>> GetByRole(string role, string? path = null)
     {
         const string sql = @"

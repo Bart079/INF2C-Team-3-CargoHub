@@ -1,7 +1,11 @@
 using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Project.DataAccess;
+using Project.Encryption;
 
 public sealed class ApiTestContext : IDisposable
 {
@@ -65,7 +69,17 @@ public sealed class ApiTestContext : IDisposable
         }
 
         _factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IEncryptionKeyProvider>();
+                    services.AddSingleton<IEncryptionKeyProvider, TestKeyProvider>();
+                    services.RemoveAll<ClientAcces>();
+                    services.AddScoped(_ => ClientAcces.ForLegacyDatabase());
+                });
+            });
         Client = _factory.CreateClient();
         Client.DefaultRequestHeaders.Add("X-API-KEY", ApiTestKey.ApiKey);
     }

@@ -105,6 +105,7 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
+builder.Services.AddScoped<WarehouseAcces>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 // Performance logging service
 builder.Services.AddSingleton<PerformanceLogService>(provider =>

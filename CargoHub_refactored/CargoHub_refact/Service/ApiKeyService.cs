@@ -1,6 +1,6 @@
 using Project.DataAccess;
 
-public class ApiKeyService : IApiKeyService
+public class ApiKeyService(AccountAcces accounts) : IApiKeyService
 {
     public async Task<ApiKeyIdentityModel?> GetIdentityAsync(string apiKey)
     {
@@ -16,12 +16,12 @@ public class ApiKeyService : IApiKeyService
             return new ApiKeyIdentityModel(userId.Value, null, null);
         }
 
-        var account = await AccountAcces.GetById(accountId.Value);
+        var role = await accounts.GetRoleById(accountId.Value);
 
         return new ApiKeyIdentityModel(
             userId.Value,
             accountId,
-            account?.Role);
+            role);
     }
 
     public async Task<bool> HasPermissionAsync(

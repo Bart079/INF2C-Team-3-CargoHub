@@ -1,7 +1,8 @@
+using Project.DataAccess;
+using Project.Encryption;
 public class WarehouseServiceTests
 {
-    private readonly WarehouseService _service = new();
-
+    private readonly WarehouseService _service = new WarehouseService(new WarehouseAcces(new EncryptionService(new TestKeyProvider())));
     private static WarehouseModel ValidWarehouse()
     {
         return new WarehouseModel
@@ -116,7 +117,7 @@ public class WarehouseServiceTests
     [Fact]
     public async Task GetLocations_InvalidId_ReturnsEmpty()
     {
-        var result = await _service.GetLocationsAsync(0);
-        Assert.Empty(result.Items);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _service.GetLocationsAsync(-1));
     }
 }

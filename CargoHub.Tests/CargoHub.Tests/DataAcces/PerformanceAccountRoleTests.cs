@@ -1,8 +1,10 @@
 using Project.DataAccess;
+using Project.Encryption;
 
 public class PerformanceAccountRoleTests : IDisposable
 {
     private readonly AccessTestDatabase _database = new();
+    private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
 
     public PerformanceAccountRoleTests()
     {
@@ -18,7 +20,7 @@ public class PerformanceAccountRoleTests : IDisposable
     [InlineData("root", false)]
     public async Task HasAccountRole_ChecksLinkedAccount(string role, bool expected)
     {
-        var account = await AccountAcces.Create(new AccountModel
+        var account = await _accountacces.Create(new AccountModel
         {
             Role = role, Naam = "Test account", Email = "test@example.com"
         }, _database.Path);
@@ -47,7 +49,7 @@ public class PerformanceAccountRoleTests : IDisposable
         Assert.False(await UserAcces.HasAccountRole(userId.Value, "admin", _database.Path));
 
         account.Role = "admin";
-        Assert.True(await AccountAcces.Update(account.AccountId, account, _database.Path));
+        Assert.True(await _accountacces.Update(account.AccountId, account, _database.Path));
         Assert.True(await UserAcces.HasAccountRole(userId.Value, "admin", _database.Path));
     }
 
