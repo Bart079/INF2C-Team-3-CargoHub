@@ -1,9 +1,11 @@
 
 using Dapper;
 using Project.DataAccess;
+using Project.Encryption;
 
 public class SupplierAccesTests : IDisposable
 {
+    private readonly SupplierAcces _suppliers = new(new EncryptionService(new TestKeyProvider()));
     private readonly string _dbPath;
     private readonly string? _previousDbPath;
 
@@ -95,10 +97,10 @@ public class SupplierAccesTests : IDisposable
     public async Task GetAll_ReturnsSuppliers()
     {
         // Arrange
-        await SupplierAcces.Create(ValidSupplier());
+        await _suppliers.Create(ValidSupplier());
 
         // Act
-        var suppliers = await SupplierAcces.GetAll();
+        var suppliers = await _suppliers.GetAll();
 
         // Assert
         Assert.Single(suppliers.Items);
@@ -108,11 +110,11 @@ public class SupplierAccesTests : IDisposable
     public async Task GetById_ExistingSupplier_ReturnsSupplier()
     {
         // Arrange
-        var created = await SupplierAcces.Create(
+        var created = await _suppliers.Create(
             ValidSupplier());
 
         // Act
-        var supplier = await SupplierAcces.GetById(created.ID);
+        var supplier = await _suppliers.GetById(created.ID);
 
         // Assert
         Assert.NotNull(supplier);
@@ -124,7 +126,7 @@ public class SupplierAccesTests : IDisposable
     public async Task GetById_UnknownSupplier_ReturnsNull()
     {
         // Act
-        var supplier = await SupplierAcces.GetById(999999);
+        var supplier = await _suppliers.GetById(999999);
 
         // Assert
         Assert.Null(supplier);
@@ -137,12 +139,12 @@ public class SupplierAccesTests : IDisposable
         var model = ValidSupplier();
 
         // Act
-        var created = await SupplierAcces.Create(model);
+        var created = await _suppliers.Create(model);
 
         // Assert
         Assert.True(created.ID > 0);
 
-        var stored = await SupplierAcces.GetById(created.ID);
+        var stored = await _suppliers.GetById(created.ID);
 
         Assert.NotNull(stored);
         Assert.Equal(model.Code, stored.Code);
@@ -153,19 +155,19 @@ public class SupplierAccesTests : IDisposable
     public async Task Update_ChangesSupplier()
     {
         // Arrange
-        var supplier = await SupplierAcces.Create(
+        var supplier = await _suppliers.Create(
             ValidSupplier());
 
         supplier.Name = "Gewijzigde Supplier";
 
         // Act
-        var updated = await SupplierAcces.Update(
+        var updated = await _suppliers.Update(
             supplier.ID, supplier);
 
         // Assert
         Assert.True(updated);
 
-        var stored = await SupplierAcces.GetById(supplier.ID);
+        var stored = await _suppliers.GetById(supplier.ID);
 
         Assert.NotNull(stored);
         Assert.Equal("Gewijzigde Supplier", stored.Name);
@@ -175,16 +177,16 @@ public class SupplierAccesTests : IDisposable
     public async Task Delete_RemovesSupplier()
     {
         // Arrange
-        var supplier = await SupplierAcces.Create(
+        var supplier = await _suppliers.Create(
             ValidSupplier());
 
         // Act
-        var deleted = await SupplierAcces.Delete(supplier.ID);
+        var deleted = await _suppliers.Delete(supplier.ID);
 
         // Assert
         Assert.True(deleted);
 
-        var stored = await SupplierAcces.GetById(supplier.ID);
+        var stored = await _suppliers.GetById(supplier.ID);
 
         Assert.Null(stored);
     }
@@ -193,7 +195,7 @@ public class SupplierAccesTests : IDisposable
     public async Task GetItems_ReturnsSupplierItems()
     {
         // Arrange
-        var supplier = await SupplierAcces.Create(
+        var supplier = await _suppliers.Create(
             ValidSupplier());
 
         using (var connection =

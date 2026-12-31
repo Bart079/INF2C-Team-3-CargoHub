@@ -1,6 +1,8 @@
+using Project.DataAccess;
+using Project.Encryption;
 public class SupplierServiceTests : IDisposable
 {
-    private readonly SupplierService _service = new();
+    private readonly SupplierService _service = new(new SupplierAcces(new EncryptionService(new TestKeyProvider())));
     private readonly AccessTestDatabase _database = new();
 
     public SupplierServiceTests() => _database.CreateSchema();

@@ -1,8 +1,51 @@
+using Project.Encryption;
 namespace Project.DataAccess;
 
-public static class SupplierAcces
+public sealed class SupplierAcces
 {
     private static string _Table = "Supplier";
+
+    private readonly IEncryptionService? _encryption;
+
+    public SupplierAcces(IEncryptionService encryption)
+    {
+        ArgumentNullException.ThrowIfNull(encryption);
+        _encryption = encryption;
+    }
+
+    // Alleen voor de bestaande database tot de migratie in #151.
+    private SupplierAcces() { }
+
+    public static SupplierAcces ForLegacyDatabase() => new();
+
+    // Gebruik dezelfde veldnamen bij lezen, schrijven en migreren.
+    // Een kopie houdt het originele model van de aanroeper intact.
+    private static SupplierModel MapFields(SupplierModel supplier, Func<string, string, string> transform)
+    {
+        return new SupplierModel
+        {
+            ID = supplier.ID,
+            Code = supplier.Code,
+            Name = transform(supplier.Name, "Supplier.name"),
+            Address = transform(supplier.Address, "Supplier.address"),
+            City = transform(supplier.City, "Supplier.city"),
+            Zip_Code = transform(supplier.Zip_Code, "Supplier.zip_code"),
+            Province = transform(supplier.Province, "Supplier.province"),
+            Country = transform(supplier.Country, "Supplier.country"),
+            Contact_Name = transform(supplier.Contact_Name, "Supplier.contact_name"),
+            Phone_Number = transform(supplier.Phone_Number, "Supplier.phone_number"),
+            Reference = supplier.Reference,
+            Created_At = supplier.Created_At,
+            Updated_At = supplier.Updated_At
+        };
+    }
+
+    private SupplierModel ForStorage(SupplierModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Encrypt(value, field));
+
+    private SupplierModel ForResponse(SupplierModel model) =>
+        _encryption is null ? model : MapFields(model, (value, field) => _encryption.Decrypt(value, field));
+
 
     public static bool ValidateById(long id)
     {
@@ -62,7 +105,7 @@ public static class SupplierAcces
 
 
 
-    public static async Task<PaginationResponse<SupplierModel>> GetAll(PaginationQuery? pagination = null)
+    public async Task<PaginationResponse<SupplierModel>> GetAll(PaginationQuery? pagination = null)
     {
         const string sql = @"
             SELECT
@@ -84,15 +127,21 @@ public static class SupplierAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await PaginationHelper.GetPageAsync<SupplierModel>(
+        var page = await PaginationHelper.GetPageAsync<SupplierModel>(
             connection,
             sql,
             pagination,
             updatedAtColumn: "Updated_At",
-            idColumn: "ID");
+            idColumn: "ID"
+        );
+
+        if (_encryption is not null)
+            page.Items = page.Items.Select(ForResponse).ToArray();
+
+        return page;
     }
 
-    public static async Task<SupplierModel?> GetById(int id)
+    public async Task<SupplierModel?> GetById(int id)
     {
         const string sql = @"
             SELECT
@@ -115,12 +164,12 @@ public static class SupplierAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        return await connection.QueryFirstOrDefaultAsync<SupplierModel>(
-            sql, new { id });
+        var supplier = await connection.QueryFirstOrDefaultAsync<SupplierModel>(sql, new { id });
+        return supplier is null ? null : ForResponse(supplier);
     }
 
 
-    public static async Task<SupplierModel> Create(SupplierModel model)
+    public async Task<SupplierModel> Create(SupplierModel model)
     {
         const string sql = @"
             INSERT INTO Supplier (
@@ -142,7 +191,7 @@ public static class SupplierAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        var id = await connection.QuerySingleAsync<long>(sql, model);
+        var id = await connection.QuerySingleAsync<long>(sql, ForStorage(model));
 
         return await GetById(checked((int)id))
             ?? throw new InvalidOperationException(
@@ -150,7 +199,7 @@ public static class SupplierAcces
     }
 
 
-    public static async Task<bool> Update( int id, SupplierModel model)
+    public async Task<bool> Update( int id, SupplierModel model)
     {
         const string sql = @"
             UPDATE Supplier
@@ -171,7 +220,7 @@ public static class SupplierAcces
         using var connection = DatabaseConnection.CreateConnection();
         await connection.OpenAsync();
 
-        var parameters = new DynamicParameters(model);
+        var parameters = new DynamicParameters(ForStorage(model));
         parameters.Add("id", id);
 
         var rowsAffected = await connection.ExecuteAsync(sql, parameters);
@@ -180,7 +229,7 @@ public static class SupplierAcces
     }
 
 
-    public static async Task<bool> Delete(int id)
+    public async Task<bool> Delete(int id)
     {
         const string sql = @"
             DELETE FROM Supplier

@@ -115,7 +115,7 @@ public class WarehouseServiceTests
     }
 
     [Fact]
-    public async Task GetLocations_InvalidId_ReturnsEmpty()
+    public async Task GetLocations_InvalidId_ThrowsArgumentOutOfRangeException()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
                 () => _service.GetLocationsAsync(-1));

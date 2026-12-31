@@ -10,6 +10,7 @@ public sealed class AccessTestDatabase : IDisposable
     private readonly string? _previousDbPath;
     private readonly AccountAcces _accountacces = new(new EncryptionService(new TestKeyProvider()));
     private readonly WarehouseAcces _warehouseacces = new(new EncryptionService(new TestKeyProvider()));
+    private readonly SupplierAcces _supplieracces = new(new EncryptionService(new TestKeyProvider()));
 
     // Bouw het lege databaseschema eenmalig op voor de gehele testsuite.
     private static readonly Lazy<byte[]> SchemaTemplate = new(CreateSchemaTemplate);
@@ -167,8 +168,10 @@ public sealed class AccessTestDatabase : IDisposable
         Description = "Test item group"
     });
 
-    public Task<SupplierModel> CreateSupplier() =>
-        SupplierAcces.Create(new SupplierModel
+    public Task<SupplierModel> CreateSupplier()
+    {
+        SupplierAcces.CreateTable(Path);
+        return _supplieracces.Create(new SupplierModel
         {
             Code = $"SUP-{Guid.NewGuid():N}",
             Name = "Test Supplier",
@@ -181,6 +184,7 @@ public sealed class AccessTestDatabase : IDisposable
             Phone_Number = "12345678",
             Reference = $"SUP-REF-{Guid.NewGuid():N}"
         });
+    }
 
     public Task<WarehouseModel> CreateWarehouse()
     {

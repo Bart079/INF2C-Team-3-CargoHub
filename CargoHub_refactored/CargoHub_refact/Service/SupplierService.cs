@@ -1,6 +1,6 @@
 using Project.DataAccess;
 using Project.Common;
-public class SupplierService : ISupplierService
+public class SupplierService(SupplierAcces suppliers) : ISupplierService
 {
     private void ValidateSupplier(SupplierModel model)
     {
@@ -20,7 +20,7 @@ public class SupplierService : ISupplierService
 
     public async Task<PaginationResponse<SupplierModel>> GetAllAsync(PaginationQuery? pagination = null)
     {
-        return await SupplierAcces.GetAll(pagination);
+        return await suppliers.GetAll(pagination);
     }
 
     public async Task<SupplierModel?> GetByIdAsync(int id)
@@ -28,14 +28,14 @@ public class SupplierService : ISupplierService
         if (id <= 0)
             return null;
 
-        return await SupplierAcces.GetById(id);
+        return await suppliers.GetById(id);
     }
 
     public async Task<SupplierModel> CreateAsync(SupplierModel model)
     {
         ValidateSupplier(model);
 
-        return await SupplierAcces.Create(model);
+        return await suppliers.Create(model);
     }
 
     public async Task<bool> UpdateAsync(int id, SupplierModel model)
@@ -46,7 +46,7 @@ public class SupplierService : ISupplierService
         ValidateSupplier(model);
         ValidationHelper.ValidateUpdateId(id, model.ID);
 
-        return await SupplierAcces.Update(id, model);
+        return await suppliers.Update(id, model);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -54,7 +54,7 @@ public class SupplierService : ISupplierService
         if (id <= 0)
             return false;
 
-        return await SupplierAcces.Delete(id);
+        return await suppliers.Delete(id);
     }
 
     public async Task<PaginationResponse<ItemModel>> GetSupplierItemsAsync(
